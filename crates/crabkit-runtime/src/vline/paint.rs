@@ -3051,8 +3051,8 @@ mod tests {
         tree.replay(&parse_ops(
             "c\x1f1\x1fROOT\x1ei\x1f2\x1f1\x1f-\x1ec\x1f2\x1flabel\x1es\x1f2\x1fCascadia Mono\x1ey\x1f2\x1ffontFamily\x1fmonospace\x1ey\x1f2\x1ffontSize\x1f25px",
         ));
-        let layout = VLayout::build(&tree, 400.0, 100.0).unwrap();
         let mut font = FontSystem::new();
+        let layout = VLayout::build_with_font(&tree, 400.0, 100.0, Some(&mut font)).unwrap();
         let p = paint(&tree, &layout, &mut font);
         assert_eq!(p.texts.len(), 1, "整段应一行画完（折行 = 测量与绘制不同源）");
         assert_eq!(p.texts[0].text, "Cascadia Mono", "文本不得被截尾");

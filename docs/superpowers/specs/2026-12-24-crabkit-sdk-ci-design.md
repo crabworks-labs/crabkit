@@ -22,6 +22,11 @@
 3. 以单 worker 环境运行 `npm run build`，再运行 `npm test`；任何一步失败都使 job 失败。SDK 构建保持 `--offline --locked`，源覆盖必须同时作用于预取和构建，让预取的缓存命中同一源；不修改依赖或门禁。
 4. 通过 `CRABKIT_CARGO_JOBS=1`、`CRABKIT_RUST_TEST_THREADS=1`、`CRABKIT_NODE_TEST_WORKERS=1` 降低并发以减少峰值内存，不改并发守卫或门槛。
 5. 继续使用 `build/process-budget.cjs` 与 SDK build policy 现有 `4096 MiB` 最低空闲内存门槛；若 runner 期间低于门槛，按原行为失败，不跳过 Rust/Node 测试或降低阈值。
+6. Windows runner 没有可用 GPU 适配器时，在 CI 作业内发现 runner 预装的 Chrome/Edge SwiftShader Vulkan ICD，校验其 DLL 与 `vulkan-1.dll` 后仅为后续步骤设置 `VK_DRIVER_FILES`、`VK_ICD_FILENAMES` 与 `PATH`。这只调整 CI 环境，不改 SDK 的渲染后端选择、测试断言或门禁。
+
+## 测试同源性修正
+
+- `crates/crabkit-runtime/src/vline/paint.rs` 的 `layout_measure_and_paint_use_same_font_family` 原先分别创建两个 `FontSystem`；按其自身契约，布局与绘制必须共享同一字体系统，因此改为用 `VLayout::build_with_font(..., Some(&mut font))` 与 `paint(..., &mut font)`。所有断言保持不变。
 
 ## 验收
 
@@ -32,5 +37,5 @@
 ## 风险与边界
 
 - Windows runner 的可用内存会波动；单 worker 只能降低峰值，不保证一定通过 4096 MiB 门槛。
-- GitHub workflow 是额外的 CI 配置，不新增 Cargo/npm 依赖，也不修改 SDK build/test 逻辑。
+- GitHub workflow 是额外的 CI 配置，不新增 Cargo/npm 依赖；不修改 SDK 离线/内存门禁或放宽断言，只修正上述违反测试契约的字体同源设置。
 - CrabKit 门禁通过后再单独处理 CrabPad workflow；该后续集成可能需要只读跨仓凭据，届时再配置。

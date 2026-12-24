@@ -83,6 +83,34 @@ jobs:
           rustc --version
           cargo --version
 
+      - name: Enable SwiftShader Vulkan for GPU tests
+        shell: pwsh
+        run: |
+          $roots = @(
+            "$env:ProgramFiles\Google\Chrome\Application",
+            "${env:ProgramFiles(x86)}\Google\Chrome\Application",
+            "$env:ProgramFiles\Microsoft\Edge\Application",
+            "${env:ProgramFiles(x86)}\Microsoft\Edge\Application"
+          )
+          $icd = $null
+          foreach ($root in $roots) {
+            if (-not (Test-Path -LiteralPath $root -PathType Container)) { continue }
+            $candidate = Get-ChildItem -LiteralPath $root -Filter 'vk_swiftshader_icd.json' -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($null -ne $candidate) { $icd = $candidate; break }
+          }
+          if ($null -eq $icd) { throw 'No preinstalled SwiftShader Vulkan ICD found in Chrome or Edge.' }
+          $driverDir = $icd.DirectoryName
+          $manifest = Get-Content -LiteralPath $icd.FullName -Raw | ConvertFrom-Json
+          $library = [string]$manifest.ICD.library_path
+          if (-not [System.IO.Path]::IsPathRooted($library)) { $library = Join-Path $driverDir $library }
+          if (-not (Test-Path -LiteralPath $library -PathType Leaf)) { throw "SwiftShader library not found: $library" }
+          if (-not (Test-Path -LiteralPath (Join-Path $driverDir 'vulkan-1.dll') -PathType Leaf)) { throw "Vulkan loader not found next to $($icd.FullName)" }
+          Write-Output "SwiftShader ICD: $($icd.FullName)"
+          Write-Output "SwiftShader library: $library"
+          Write-Output "VK_DRIVER_FILES=$($icd.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Output "VK_ICD_FILENAMES=$($icd.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Output $driverDir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
       - name: Install locked npm dependencies
         run: npm ci
 
@@ -110,7 +138,9 @@ Expected: only `.github/workflows/sdk-ci.yml` is staged at this point; `git diff
 
 - [ ] **Step 3: Verify the workflow's command and resource-policy ordering from the diff.**
 
-Expected order is checkout → Node setup → Rust setup → version report → `npm ci` → `cargo fetch --locked` → `npm run build` → `npm test`. All three worker variables and the CI-only Cargo source override are job-level environment values, and the workflow contains no `continue-on-error`, conditional skip, or change to the 4096 MiB guard.
+Expected order is checkout → Node setup → Rust setup → version report → CI-only SwiftShader Vulkan environment → `npm ci` → `cargo fetch --locked` → `npm run build` → `npm test`. All three worker variables and the CI-only Cargo source override are job-level environment values, and the workflow contains no `continue-on-error`, conditional skip, or change to the 4096 MiB guard.
+
+**Targeted test correction:** The hosted run also exposed `layout_measure_and_paint_use_same_font_family` creating two separate `FontSystem` instances. Update only its setup to share one instance through `VLayout::build_with_font(&tree, 400.0, 100.0, Some(&mut font))` and `paint(&tree, &layout, &mut font)`; retain every assertion. This matches the contract documented in `crates/crabkit-runtime/src/vline/layout.rs` and does not relax a gate.
 
 ### Task 2: Audit and publish the approved temporary-branch payload
 
