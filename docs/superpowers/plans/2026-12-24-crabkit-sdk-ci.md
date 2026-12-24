@@ -15,7 +15,7 @@
 - Pin Node.js to `22.23.1` and Rust to `1.96.0`.
 - Run `npm ci`, `cargo fetch --locked --target x86_64-pc-windows-msvc`, `npm run build`, and `npm test` sequentially; no step may be skipped after a preceding failure. The fetch only populates the fresh runner's Windows Cargo cache because the SDK build intentionally enforces offline mode; it must not modify `Cargo.lock`.
 - Set `CARGO_SOURCE_RSPROXY_SPARSE_REGISTRY: "sparse+https://index.crates.io/"` at job level because GitHub's runner cannot reach the repository-configured `rsproxy.cn` source; both the pre-fetch and offline build must use the same source so the cache resolves. Do not edit the repository's `.cargo/config.toml`.
-- Set `CRABKIT_CARGO_JOBS=4` and `CRABKIT_RUST_TEST_THREADS=4` for the public repository's standard 4-vCPU Windows runner; set `CRABKIT_NODE_TEST_WORKERS=1` so Node tests do not contend on nested Cargo target builds and exceed their existing timeout. Do not change the memory guard or test timeouts.
+- Set `CRABKIT_CARGO_JOBS=4` and `CRABKIT_RUST_TEST_THREADS=4` for the public repository's standard 4-vCPU Windows runner; set `CRABKIT_NODE_TEST_WORKERS=1` so the SDK build's Node suite does not contend on nested Cargo target builds. The standalone `npm test` step must also set `CARGO_BUILD_JOBS=4`, `RUST_TEST_THREADS=4`, and `CRABKIT_TEST_WORKERS=1`, because `check/test.cjs` reads those direct test-runner variables rather than the build-policy inputs. Do not change the memory guard or test timeouts.
 - Keep the existing `4096 MiB` minimum-free-memory guard unchanged; do not skip tests or lower the threshold.
 - For the GPU tests on the GPU-less hosted runner, install the `vulkan-1.dll` shipped next to the discovered Chrome/Edge SwiftShader ICD into the ephemeral runner's `C:\Windows\System32\vulkan-1.dll`, set `VK_DRIVER_FILES`, `VK_ICD_FILENAMES`, and `PATH` only for CI, and run the read-only Vulkan device probe before compiling. Do not change the SDK's renderer backend selection or memory/offline guards, and do not skip any test. The evidence-backed rotated-glyph numeric tolerance adjustment and its strict chromatic guard are documented below.
 - Do not checkout the downstream business application, run application `verify` or Release, add cross-repository tokens/secrets, or add Cargo/npm dependencies in this stage.
@@ -136,6 +136,10 @@ jobs:
         run: npm run build
 
       - name: Run CrabKit Node tests
+        env:
+          CARGO_BUILD_JOBS: "4"
+          RUST_TEST_THREADS: "4"
+          CRABKIT_TEST_WORKERS: "1"
         run: npm test
 ```
 
@@ -153,7 +157,7 @@ Expected: only `.github/workflows/sdk-ci.yml` is staged at this point; `git diff
 
 - [ ] **Step 3: Verify the workflow's command and resource-policy ordering from the diff.**
 
-Expected order is checkout → Node setup → Rust setup → version report → CI-only SwiftShader Vulkan loader/ICD environment → Vulkan adapter probe → `npm ci` → `cargo fetch --locked --target x86_64-pc-windows-msvc` → `npm run build` → `npm test`. All three worker variables and the CI-only Cargo source override are job-level environment values, and the workflow contains no `continue-on-error`, conditional skip, or change to the 4096 MiB guard.
+Expected order is checkout → Node setup → Rust setup → version report → CI-only SwiftShader Vulkan loader/ICD environment → Vulkan adapter probe → `npm ci` → `cargo fetch --locked --target x86_64-pc-windows-msvc` → `npm run build` → `npm test`. Build-policy variables and the CI-only Cargo source override are job-level; direct Cargo/Rust/Node test-runner values are scoped to the standalone `npm test` step. The workflow contains no `continue-on-error`, conditional skip, or change to the 4096 MiB guard.
 
 **Targeted test correction:** The hosted run exposed `layout_measure_and_paint_use_same_font_family` creating two separate `FontSystem` instances. Its setup now shares one instance through `VLayout::build_with_font(&tree, 400.0, 100.0, Some(&mut font))` and `paint(&tree, &layout, &mut font)`. The hosted font also exposed that the test compared Taffy's pixel-snapped `rects` width `190` with the unrounded measured width `190.42969`; `VLayout` now exposes a `#[cfg(test)]` crate-private `unrounded_width` from the final `layout_sizes`, and the test asserts that unrounded width is `>=` the same-family measured width. The tolerance is not loosened. This matches the contract documented in `crates/crabkit-runtime/src/vline/layout.rs` and does not weaken a gate.
 
@@ -161,7 +165,7 @@ Expected order is checkout → Node setup → Rust setup → version report → 
 
 **CI portability corrections:** The first complete Node run exposed two tests whose assumptions did not match the hosted environment. `tests/build/shared-domain-graph.test.cjs` now passes `--filter-platform x86_64-pc-windows-msvc` to `cargo metadata`, so the offline Windows-target pre-fetch is sufficient; the traversal and renderer-edge rejection assertions remain unchanged. `tests/runtime/runtime-source-package.test.cjs` strips ANSI control sequences with Node's `stripVTControlCharacters` before parsing cargo's `Running ... (exe)` lines, because the Rust toolchain action sets `CARGO_TERM_COLOR=always`; a synthetic ANSI regression test covers this without skipping any enumeration or execution coverage.
 
-**Node worker scheduling correction:** The four-worker Node stage failed only `tests/runtime/fragment-layout.test.cjs` with `spawnSync cargo ETIMEDOUT` after its existing 180-second limit. The test runner shrinks each nested Cargo build to `floor(4 / 4) = 1` job under four Node workers, and concurrent tests share the target directory. Setting only `CRABKIT_NODE_TEST_WORKERS=1` restores the nested Cargo budget to 4 jobs and lets this test run without concurrent target contention; Cargo compilation and Rust test threads remain at 4. The original timeout and all assertions remain unchanged.
+**Node worker scheduling correction:** The four-worker Node stage failed only `tests/runtime/fragment-layout.test.cjs` with `spawnSync cargo ETIMEDOUT` after its existing 180-second limit. The test runner shrinks each nested Cargo build to `floor(4 / 4) = 1` job under four Node workers, and concurrent tests share the target directory. Setting `CRABKIT_NODE_TEST_WORKERS=1` for `npm run build` restores its nested Cargo budget to 4 jobs. A subsequent timed-out standalone `npm test` log showed `crabkit-test-run ... workers=2 files=90` because `check/test.cjs` consumes `CRABKIT_TEST_WORKERS` (not `CRABKIT_NODE_TEST_WORKERS`); only 384 of 784 cases were emitted before the job's 30-minute deadline. The workflow now explicitly sets `CRABKIT_TEST_WORKERS=1`, `CARGO_BUILD_JOBS=4`, and `RUST_TEST_THREADS=4` on that step, matching the successful embedded SDK test runner's effective policy. No test assertion, timeout, memory guard, or offline gate is changed.
 
 ### Task 2: Audit and publish the approved temporary-branch payload
 

@@ -89,4 +89,8 @@ jobs:
         run: npm run build
 
       - name: Run CrabKit Node tests
+        env:
+          CARGO_BUILD_JOBS: "4"
+          RUST_TEST_THREADS: "4"
+          CRABKIT_TEST_WORKERS: "1"
         run: npm test
