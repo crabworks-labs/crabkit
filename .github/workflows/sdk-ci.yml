@@ -16,7 +16,7 @@ jobs:
     env:
       CRABKIT_CARGO_JOBS: "4"
       CRABKIT_RUST_TEST_THREADS: "4"
-      CRABKIT_NODE_TEST_WORKERS: "4"
+      CRABKIT_NODE_TEST_WORKERS: "1"
       CARGO_SOURCE_RSPROXY_SPARSE_REGISTRY: "sparse+https://index.crates.io/"
     steps:
       - name: Checkout CrabKit
