@@ -12,7 +12,7 @@ function write(file, content = 'fixture\n') {
 
 function fakeSdkRoot(root) {
   const sdkRoot = path.join(root, 'sdk')
-  const native = path.join(sdkRoot, '.artifacts', 'crabpad-sdk', 'starter', 'native')
+  const native = path.join(sdkRoot, '.artifacts', 'crabkit', 'starter', 'native')
   fs.mkdirSync(native, { recursive: true })
   return { sdkRoot, native }
 }
@@ -23,7 +23,7 @@ function applicationFixture(t, config = {}, { manifest } = {}) {
   const root = ownedScratch(t, 'app-pipeline-')
   write(path.join(root, 'src', 'main.js'), 'export default {}\n')
   write(path.join(root, 'Cargo.toml'), manifest ?? '[package]\nname = "fixture-app"\nversion = "0.1.0"\nedition = "2021"\n')
-  write(path.join(root, 'crabpad.config.cjs'),
+  write(path.join(root, 'crabkit.config.cjs'),
     `module.exports = ${JSON.stringify({ entry: 'src/main.js', ...config }, null, 2)}\n`)
   const { sdkRoot, native } = fakeSdkRoot(root)
   return { root, sdkRoot, native, target: path.join(root, 'target') }

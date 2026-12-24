@@ -14,7 +14,7 @@ test('fresh starter authors use the tested Input Radio Slider Modal and Select e
   createScaffold(project)
   fs.writeFileSync(path.join(project,'src/App.vue'),`<script setup>
 import {ref} from 'vue'
-import {AppConfigProvider,AppInput,AppRadio,AppRadioGroup,AppSlider,AppModal,AppSelect} from 'crabpad-ui'
+import {AppConfigProvider,AppInput,AppRadio,AppRadioGroup,AppSlider,AppModal,AppSelect} from 'crabkit-ui'
 const text=ref('Author input'),value=ref(50),radio=ref('one'),select=ref('one'),show=ref(true)
 </script>
 <template><AppConfigProvider abstract><main class="page">
@@ -23,14 +23,14 @@ const text=ref('Author input'),value=ref(50),radio=ref('one'),select=ref('one'),
 <AppModal v-model:show="show" preset="card" title="Author modal"><button tabindex="0">Author focus</button></AppModal>
 </main></AppConfigProvider></template><style scoped>.page{display:flex;flex-direction:column;gap:16px;padding:24px;width:420px}</style>`)
   const build=spawnSync(process.execPath,[path.join(project,'native/cli.cjs'),'build'],{cwd:parent,encoding:'utf8',timeout:180000,
-    env:{...process.env,CRABPAD_NODE_MODULES:path.join(root,'node_modules')}})
+    env:{...process.env,CRABKIT_NODE_MODULES:path.join(root,'node_modules')}})
   fs.writeFileSync(path.join(parent,'build.log'),`${build.stdout||''}${build.stderr||''}`)
   assert.ifError(build.error)
   assert.equal(build.status,0,build.stderr||build.stdout)
   const generation=fs.readFileSync(path.join(project,'target/current.txt'),'utf8').trim()
   const directory=path.join(project,'target/build',generation)
   const png=path.join(parent,'author.png')
-  const run=withResourceLockSync('gpu-renderer',()=>spawnSync(path.join(project,'native/crabpad-native.exe'),['--root',directory,'--shot',png],{cwd:parent,encoding:'utf8',timeout:120000}))
+  const run=withResourceLockSync('gpu-renderer',()=>spawnSync(path.join(project,'native/crabkit-native.exe'),['--root',directory,'--shot',png],{cwd:parent,encoding:'utf8',timeout:120000}))
   fs.writeFileSync(path.join(parent,'run.log'),`${run.stdout||''}${run.stderr||''}`)
   assert.ifError(run.error)
   assert.equal(run.status,0,run.stderr||run.stdout)

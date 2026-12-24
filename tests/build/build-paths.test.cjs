@@ -45,7 +45,7 @@ test('SDK paths resolve relative to the SDK repository and reject source-owned t
   for (const selected of [undefined, '', 'target', expected]) {
     assert.equal(resolveSdkBuildPaths(ROOT, { CARGO_TARGET_DIR: selected }).target, expected)
   }
-  for (const selected of ['.', '..', 'crates/crabpad-runtime', 'vue-native', 'tests', 'tools']) {
+  for (const selected of ['.', '..', 'crates/crabkit-runtime', 'vue-native', 'tests', 'tools']) {
     assert.throws(() => resolveSdkBuildPaths(ROOT, { CARGO_TARGET_DIR: selected }), /cannot|source|root|ancestor/)
   }
   const isolated = path.join(path.dirname(ROOT), 'test-build-target')

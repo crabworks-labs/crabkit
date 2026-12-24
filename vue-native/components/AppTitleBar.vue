@@ -52,7 +52,7 @@ const props = defineProps({
 const emit = defineEmits(['menuSelect', 'minimize', 'toggleMaximize', 'close'])
 
 function nativeWindow() {
-  return globalThis.crabpad?.window || null
+  return globalThis.crabkit?.window || null
 }
 
 const resolvedTitle = computed(() => props.title || nativeWindow()?.state?.title || '')

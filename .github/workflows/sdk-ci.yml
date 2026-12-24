@@ -1,0 +1,48 @@
+name: CrabKit SDK CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sdk:
+    name: SDK build and tests
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      CRABKIT_CARGO_JOBS: "1"
+      CRABKIT_RUST_TEST_THREADS: "1"
+      CRABKIT_NODE_TEST_WORKERS: "1"
+    steps:
+      - name: Checkout CrabKit
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22.23.1
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.23.1
+
+      - name: Setup Rust 1.96.0
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.96.0
+
+      - name: Report toolchain versions
+        run: |
+          node --version
+          npm --version
+          rustc --version
+          cargo --version
+
+      - name: Install locked npm dependencies
+        run: npm ci
+
+      - name: Build CrabKit SDK
+        run: npm run build
+
+      - name: Run CrabKit Node tests
+        run: npm test

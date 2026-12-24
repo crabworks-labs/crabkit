@@ -1,5 +1,5 @@
 'use strict'
-// Application build surfaces declared by the application's own crabpad.config.cjs.
+// Application build surfaces declared by the application's own crabkit.config.cjs.
 //
 // The SDK stays product-agnostic: crate lists, asset trees, style tables, verification gates and
 // installer parameters all come from the application config, and this module is the single place
@@ -21,7 +21,7 @@ const OUTPUT_TOKEN = '{outDir}'
 const SEPARATORS = /[\\/]+/g
 
 const invalid = (section, message) => {
-  const error = new Error(`Invalid ${section} in crabpad.config.cjs: ${message}`)
+  const error = new Error(`Invalid ${section} in crabkit.config.cjs: ${message}`)
   error.code = 'INVALID_APP_CONFIG'
   return error
 }
@@ -299,7 +299,7 @@ function resolveNativeKit(sdkRoot, { verify }) {
   if (verify) loadArtifact(artifact, sourceIdentity(sdkRoot))
   const native = path.join(artifact, 'starter', 'native')
   if (!fs.existsSync(native)) {
-    throw new Error(`Verified SDK kit is missing: ${native}. Build the SDK first (node cli/build-sdk.cjs --sdk in crabpad-sdk).`)
+    throw new Error(`Verified SDK kit is missing: ${native}. Build the SDK first (node cli/build-sdk.cjs --sdk in crabkit).`)
   }
   return { root: sdkRoot, artifact, native }
 }

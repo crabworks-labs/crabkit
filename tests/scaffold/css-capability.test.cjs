@@ -30,9 +30,9 @@ test('CSS capability matrix declares the bounded renderer contract and evidence 
   assert.deepEqual(REQUIRED_IDS, expectedIds)
   assert.equal(fs.existsSync(matrixPath), true, 'machine-readable CSS capability matrix is required')
   const matrix = loadCssCapabilities()
-  assert.equal(matrix.kind, 'crabpad-css-capabilities')
+  assert.equal(matrix.kind, 'crabkit-css-capabilities')
   assert.equal(matrix.schemaVersion, 1)
-  assert.deepEqual(matrix.renderer, { id: 'crabpad-vline', externalChrome: false })
+  assert.deepEqual(matrix.renderer, { id: 'crabkit-vline', externalChrome: false })
   assert.deepEqual(matrix.capabilities.map(entry => entry.id), expectedIds)
 
   const bounded = cssCapability('box-model', matrix)

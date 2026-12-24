@@ -35,8 +35,8 @@ test('real Select and Dropdown author keyboard navigation reaches native focus, 
   const target=cargoTestTarget('runtime')
   const env={...process.env,CARGO_TARGET_DIR:target,TEMP:tmp,TMP:tmp}
   for(const [name,args] of [
-    ['stylec-build',['build','--offline','--locked','--release','-p','crabpad-stylec']],
-    ['example-build',['build','--offline','--locked','--release','-p','crabpad-runtime','--example','navigation']],
+    ['stylec-build',['build','--offline','--locked','--release','-p','crabkit-stylec']],
+    ['example-build',['build','--offline','--locked','--release','-p','crabkit-runtime','--example','navigation']],
   ]){
     const build=spawnSync('cargo',args,{cwd:root,env,encoding:'utf8',timeout:600000})
     fs.writeFileSync(path.join(out,name+'.log'),`${build.stdout||''}${build.stderr||''}`)
@@ -44,7 +44,7 @@ test('real Select and Dropdown author keyboard navigation reaches native focus, 
     assert.equal(build.status,0,build.stderr||build.stdout)
   }
   const extension=process.platform==='win32'?'.exe':''
-  const compiled=spawnSync(path.join(target,'release','crabpad-stylec'+extension),[path.join(out,'author.css'),path.join(out,'author.tbl')],{cwd:root,env,encoding:'utf8',timeout:30000})
+  const compiled=spawnSync(path.join(target,'release','crabkit-stylec'+extension),[path.join(out,'author.css'),path.join(out,'author.tbl')],{cwd:root,env,encoding:'utf8',timeout:30000})
   fs.writeFileSync(path.join(out,'stylec.log'),`${compiled.stdout||''}${compiled.stderr||''}`)
   assert.ifError(compiled.error)
   assert.equal(compiled.status,0,compiled.stderr||compiled.stdout)

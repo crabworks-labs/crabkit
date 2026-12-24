@@ -13,12 +13,12 @@ const ROOT = path.resolve(__dirname, '../..')
 // sdk:build clears.
 test('candidate exports are refused inside the SDK source tree outside its target', () => {
   for (const output of ['export', 'cli/sdk-export', 'crates/candidate', 'tests/fixtures/candidate',
-    '.artifacts/crabpad-sdk', 'candidate-export']) {
+    '.artifacts/crabkit', 'candidate-export']) {
     const directory = path.join(ROOT, output)
     assert.throws(() => assertCandidateOutput(directory), /outside the SDK source tree/, output)
     assert.throws(() => assertCandidateOutput(output, { CARGO_TARGET_DIR: '' }), /outside the SDK source tree/, output)
   }
-  const refused = path.join(ROOT, 'crates/crabpad-sdk-boundary-probe')
+  const refused = path.join(ROOT, 'crates/crabkit-boundary-probe')
   assert.throws(() => packageSdk(refused), /outside the SDK source tree/)
   assert.equal(fs.existsSync(refused), false, 'a refused export must not create its directory')
 })

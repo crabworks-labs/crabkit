@@ -16,7 +16,7 @@ test('starter dev build seals template patches separately from script identity',
   const build = () => {
     const result = spawnSync(process.execPath, [path.join(project, 'native/cli.cjs'), 'build', '--dev'], {
       cwd: parent, encoding: 'utf8', timeout: 120000,
-      env: { ...process.env, CRABPAD_NODE_MODULES: path.join(root, 'node_modules') },
+      env: { ...process.env, CRABKIT_NODE_MODULES: path.join(root, 'node_modules') },
     })
     assert.equal(result.status, 0, result.stderr || result.stdout)
     const generation = fs.readFileSync(path.join(project, 'target/current.txt'), 'utf8').trim()
@@ -26,7 +26,7 @@ test('starter dev build seals template patches separately from script identity',
     return JSON.parse(fs.readFileSync(path.join(output, 'dev.json'), 'utf8'))
   }
   const original = build()
-  const app = path.join(project, 'src/crabpad.vue')
+  const app = path.join(project, 'src/App.vue')
   fs.writeFileSync(app, fs.readFileSync(app, 'utf8').replace('Count:', 'Updated count:').replace('<h1>Native Vue</h1>', '<h1>Updated native title</h1>'))
   const template = build()
   assert.equal(original.revision, 1)
@@ -38,15 +38,15 @@ test('starter dev build seals template patches separately from script identity',
   fs.writeFileSync(app, fs.readFileSync(app, 'utf8').replace('ref(0)', 'ref(10)'))
   const script = build()
   assert.notEqual(script.scriptHash, template.scriptHash)
-  const workspaceExe = process.env.CRABPAD_WORKSPACE_HMR_EXE
+  const workspaceExe = process.env.CRABKIT_WORKSPACE_HMR_EXE
   const probeArgs = ['--ignored', '--exact', 'template_patch_preserves_component_state_and_updates_static_children', '--nocapture']
   assert.ok(workspaceExe === undefined || path.isAbsolute(workspaceExe), 'workspace HMR test must be an absolute executable path')
   const probe = spawnSync(workspaceExe ?? 'cargo', workspaceExe !== undefined ? probeArgs : [
-    'test', '--offline', '--locked', '--release', '-p', 'crabpad-runtime', '--test', 'starter-hmr', '--', ...probeArgs,
+    'test', '--offline', '--locked', '--release', '-p', 'crabkit-runtime', '--test', 'starter-hmr', '--', ...probeArgs,
   ], {
     cwd: root, encoding: 'utf8', timeout: 600000, maxBuffer: 16 * 1024 * 1024,
     env: { ...process.env, ...(workspaceExe === undefined && { CARGO_TARGET_DIR: cargoTestTarget('starter-hmr') }),
-      CRABPAD_HMR_FIRST: generations[0], CRABPAD_HMR_SECOND: generations[1], TEMP: testTempRoot(root), TMP: testTempRoot(root) },
+      CRABKIT_HMR_FIRST: generations[0], CRABKIT_HMR_SECOND: generations[1], TEMP: testTempRoot(root), TMP: testTempRoot(root) },
   })
   fs.writeFileSync(path.join(parent, 'hmr-probe.log'), `${probe.stdout || ''}${probe.stderr || ''}`)
   assert.ifError(probe.error)

@@ -24,8 +24,8 @@ test('desktop-shell template initializes via SDK CLI, detects tampering, builds 
   assert.ifError(kit.error)
   assert.equal(kit.status, 0, kit.stdout + kit.stderr)
 
-  const cli = path.join(sdk, 'cli/crabpad-sdk.cjs')
-  const overlayFile = path.join(sdk, 'templates/desktop-shell/crabpad.config.cjs')
+  const cli = path.join(sdk, 'cli/crabkit.cjs')
+  const overlayFile = path.join(sdk, 'templates/desktop-shell/crabkit.config.cjs')
   const originalOverlay = fs.readFileSync(overlayFile)
   fs.appendFileSync(overlayFile, '\n// tampered\n')
   const tamperedProject = path.join(parent, 'tampered')
@@ -44,10 +44,10 @@ test('desktop-shell template initializes via SDK CLI, detects tampering, builds 
   assert.ifError(init.error)
   assert.equal(init.status, 0, init.stdout + init.stderr)
 
-  const cfg = require(path.join(project, 'crabpad.config.cjs'))
+  const cfg = require(path.join(project, 'crabkit.config.cjs'))
   assert.equal(cfg.window.decorations, false)
   assert.equal(cfg.window.center, true)
-  assert.equal(cfg.app.identifier, 'com.example.crabpad-desktop')
+  assert.equal(cfg.app.identifier, 'com.example.crabkit-desktop')
 
   // Attach a valid 1x1 RGBA PNG window icon to verify build staging, native PNG decode, and packaging manifest.
   const png1x1 = Buffer.from(
@@ -56,13 +56,13 @@ test('desktop-shell template initializes via SDK CLI, detects tampering, builds 
   )
   fs.writeFileSync(path.join(project, 'src/app-icon.png'), png1x1)
   fs.writeFileSync(
-    path.join(project, 'crabpad.config.cjs'),
-    fs.readFileSync(path.join(project, 'crabpad.config.cjs'), 'utf8').replace(
+    path.join(project, 'crabkit.config.cjs'),
+    fs.readFileSync(path.join(project, 'crabkit.config.cjs'), 'utf8').replace(
       'center: true,',
       "center: true,\n    icon: 'src/app-icon.png',",
     ).replace(
       "reducedMotion: 'system',",
-      "reducedMotion: 'system',\n  capabilities: ['window', 'windows', 'events', 'app', 'store', 'clipboard', 'dialog', 'shell'],\n  bundle: { binaryName: 'crabpad-demo', publisher: 'CrabPad Labs' },",
+      "reducedMotion: 'system',\n  capabilities: ['window', 'windows', 'events', 'app', 'store', 'clipboard', 'dialog', 'shell'],\n  bundle: { binaryName: 'crabkit-demo', publisher: 'CrabKit Labs' },",
     ),
   )
 
@@ -71,7 +71,7 @@ test('desktop-shell template initializes via SDK CLI, detects tampering, builds 
     [cli, 'bundle'],
     {
       cwd: project, encoding: 'utf8', timeout: 180000, windowsHide: true,
-      env: { ...process.env, CRABPAD_NODE_MODULES: path.join(root, 'node_modules') },
+      env: { ...process.env, CRABKIT_NODE_MODULES: path.join(root, 'node_modules') },
     },
   ))
   assert.ifError(bundled.error)
@@ -85,18 +85,18 @@ test('desktop-shell template initializes via SDK CLI, detects tampering, builds 
 
   const bundleDir = path.join(project, 'target/bundle', generation)
   const bundleManifest = JSON.parse(fs.readFileSync(path.join(bundleDir, 'bundle.manifest.json'), 'utf8'))
-  assert.equal(bundleManifest.app.binaryName, 'crabpad-demo')
-  assert.equal(bundleManifest.app.identifier, 'com.example.crabpad-desktop')
+  assert.equal(bundleManifest.app.binaryName, 'crabkit-demo')
+  assert.equal(bundleManifest.app.identifier, 'com.example.crabkit-desktop')
   const iss = fs.readFileSync(path.join(bundleDir, bundleManifest.targets['windows-inno'].script), 'utf8')
   assert.match(iss, /^Compression=lzma2\/fast$/m)
   assert.match(iss, /^SolidCompression=no$/m)
-  assert.match(iss, /DestName: "crabpad-demo\.exe"/)
+  assert.match(iss, /DestName: "crabkit-demo\.exe"/)
   const plist = fs.readFileSync(path.join(bundleDir, bundleManifest.targets['macos-app'].infoPlist), 'utf8')
-  assert.match(plist, /<string>com\.example\.crabpad-desktop<\/string>/)
-  assert.match(plist, /<string>crabpad-demo<\/string>/)
+  assert.match(plist, /<string>com\.example\.crabkit-desktop<\/string>/)
+  assert.match(plist, /<string>crabkit-demo<\/string>/)
   const desktop = fs.readFileSync(path.join(bundleDir, bundleManifest.targets['linux-appimage'].desktopEntry), 'utf8')
-  assert.match(desktop, /^Exec=crabpad-demo$/m)
-  assert.match(desktop, /^StartupWMClass=com\.example\.crabpad-desktop$/m)
+  assert.match(desktop, /^Exec=crabkit-demo$/m)
+  assert.match(desktop, /^StartupWMClass=com\.example\.crabkit-desktop$/m)
 })
 
 test('createScaffold rejects unknown template names and keeps default template minimal', t => {
@@ -105,6 +105,6 @@ test('createScaffold rejects unknown template names and keeps default template m
   assert.throws(() => createScaffold(path.join(parent, 'bad'), { template: 'unknown-shell' }), /Unsupported starter template/)
   const blank = path.join(parent, 'blank-app')
   createScaffold(blank)
-  const vue = fs.readFileSync(path.join(blank, 'src/crabpad.vue'), 'utf8')
+  const vue = fs.readFileSync(path.join(blank, 'src/App.vue'), 'utf8')
   assert.doesNotMatch(vue, /AppTitleBar|useWindow/)
 })

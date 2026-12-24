@@ -7,7 +7,7 @@ const crypto = require('node:crypto')
 const { spawnSync } = require('node:child_process')
 
 const ROOT = require('../helpers/repository-root.cjs')
-const TABLES = ['crates/crabpad-runtime/src/vline/native-naive.tbl']
+const TABLES = ['crates/crabkit-runtime/src/vline/native-naive.tbl']
 const identity = bytes => ({ size: bytes.length, sha256: crypto.createHash('sha256').update(bytes).digest('hex') })
 
 function files(directory) {
@@ -78,6 +78,6 @@ test('compiled rule tables and stored license texts survive a real Git checkout 
 })
 
 test('removing the rule-table byte protection really changes the compiled tables on checkout', t => {
-  const result = roundtrip(t, without('crates/crabpad-runtime/src/vline/native-naive.tbl -text'))
+  const result = roundtrip(t, without('crates/crabkit-runtime/src/vline/native-naive.tbl -text'))
   assert.ok(result.changed.some(name => name.endsWith('.tbl')), `the tables must be the files that changed; changed=${result.changed.join(', ')}`)
 })

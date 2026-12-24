@@ -8,7 +8,7 @@ const { gateNodeTests } = require('./node-test-gate.cjs')
 const { MAX_RUN_MS: DEFAULT_TIMEOUT_MS, MIN_FREE_MEMORY_MB, watchProcessBudget } = require('../build/process-budget.cjs')
 
 // File-level worker count. The default stays conservative; the build policy passes the machine's
-// choice through CRABPAD_TEST_WORKERS (crabpad.config.cjs build.nodeTestWorkers).
+// choice through CRABKIT_TEST_WORKERS (crabkit.config.cjs build.nodeTestWorkers).
 const DEFAULT_WORKERS = 2
 const MAX_WORKERS = 16
 const NODE_HEAP_MB = 768
@@ -37,11 +37,11 @@ function safeJournal(target, requested) {
 }
 
 function resolveWorkers(env = process.env) {
-  const raw = env.CRABPAD_TEST_WORKERS
+  const raw = env.CRABKIT_TEST_WORKERS
   if (raw === undefined || raw === '') return DEFAULT_WORKERS
   const workers = Number(raw)
   if (!Number.isSafeInteger(workers) || workers < 1 || workers > MAX_WORKERS) {
-    throw new Error(`CRABPAD_TEST_WORKERS must be an integer from 1 to ${MAX_WORKERS}`)
+    throw new Error(`CRABKIT_TEST_WORKERS must be an integer from 1 to ${MAX_WORKERS}`)
   }
   return workers
 }
@@ -79,11 +79,11 @@ function nestedCargoBudget(workers, sourceEnv = process.env) {
 async function runTests({ root, target, files, journal, sourceEnv = process.env, checkReceipts = false, unlimited = false }) {
   const tmp = path.join(target, 'tmp')
   fs.mkdirSync(tmp, { recursive: true })
-  const requestedTimeout = Number(sourceEnv.CRABPAD_TEST_TIMEOUT_MS || DEFAULT_TIMEOUT_MS)
-  if (!Number.isSafeInteger(requestedTimeout) || requestedTimeout <= 0) throw new Error('CRABPAD_TEST_TIMEOUT_MS must be a positive integer')
+  const requestedTimeout = Number(sourceEnv.CRABKIT_TEST_TIMEOUT_MS || DEFAULT_TIMEOUT_MS)
+  if (!Number.isSafeInteger(requestedTimeout) || requestedTimeout <= 0) throw new Error('CRABKIT_TEST_TIMEOUT_MS must be a positive integer')
   const timeoutMs = unlimited ? null : Math.min(requestedTimeout, DEFAULT_TIMEOUT_MS)
-  const minimumFreeMb = Number(sourceEnv.CRABPAD_MIN_FREE_MEMORY_MB || MIN_FREE_MEMORY_MB)
-  if (!Number.isSafeInteger(minimumFreeMb) || minimumFreeMb < 1024) throw new Error('CRABPAD_MIN_FREE_MEMORY_MB must be an integer of at least 1024')
+  const minimumFreeMb = Number(sourceEnv.CRABKIT_MIN_FREE_MEMORY_MB || MIN_FREE_MEMORY_MB)
+  if (!Number.isSafeInteger(minimumFreeMb) || minimumFreeMb < 1024) throw new Error('CRABKIT_MIN_FREE_MEMORY_MB must be an integer of at least 1024')
   const workers = resolveWorkers(sourceEnv)
   const nested = nestedCargoBudget(workers, sourceEnv)
   const env = {
@@ -91,26 +91,26 @@ async function runTests({ root, target, files, journal, sourceEnv = process.env,
     CARGO_TARGET_DIR: target,
     CARGO_BUILD_JOBS: nested.cargoJobs,
     RUST_TEST_THREADS: sourceEnv.RUST_TEST_THREADS || '2',
-    CRABPAD_TEST_TMP: tmp,
+    CRABKIT_TEST_TMP: tmp,
     TEMP: tmp,
     TMP: tmp,
     TMPDIR: tmp,
-    CRABPAD_NODE_TEST_JOURNAL: journal,
+    CRABKIT_NODE_TEST_JOURNAL: journal,
   }
   for (const key of Object.keys(env)) {
     if (/^(?:NODE_OPTIONS|NODE_TEST_CONTEXT)$/i.test(key) && env[key]?.trim()) throw new Error(`Refusing inherited ${key}; it can alter test selection/reporting`)
   }
   const freeBefore = os.freemem()
   if (freeBefore < minimumFreeMb * 1024 * 1024) {
-    process.stderr.write(`crabpad-test-memory: not started; free=${Math.round(freeBefore / 1048576)}MiB reserve=${minimumFreeMb}MiB\n`)
+    process.stderr.write(`crabkit-test-memory: not started; free=${Math.round(freeBefore / 1048576)}MiB reserve=${minimumFreeMb}MiB\n`)
     return 125
   }
-  const orderHint = sourceEnv.CRABPAD_NODE_TEST_ORDER
+  const orderHint = sourceEnv.CRABKIT_NODE_TEST_ORDER
   const ordered = orderHint && fs.existsSync(orderHint) ? orderTests(files, loadOrder(orderHint)) : files
   const args = [`--max-old-space-size=${NODE_HEAP_MB}`, '--test', `--test-concurrency=${workers}`,
     `--test-reporter=${pathToFileURL(path.join(__dirname, 'node-file-receipts.cjs')).href}`, ...ordered]
   const child = spawn(process.execPath, args, { cwd: root, env, windowsHide: true, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] })
-  process.stderr.write(`crabpad-test-run pid=${child.pid} workers=${workers} files=${files.length} node-heap=${NODE_HEAP_MB}MiB${orderHint && ordered !== files ? ' order=longest-first' : ''}\n`)
+  process.stderr.write(`crabkit-test-run pid=${child.pid} workers=${workers} files=${files.length} node-heap=${NODE_HEAP_MB}MiB${orderHint && ordered !== files ? ' order=longest-first' : ''}\n`)
   let spawnError
   const budget = watchProcessBudget(child.pid, { timeoutMs, minimumFreeMb, freeBefore })
   const chunks = []
@@ -129,11 +129,11 @@ async function runTests({ root, target, files, journal, sourceEnv = process.env,
     child.once('close', (status, closedBy) => resolve([status, closedBy]))
   })
   const { reason, minimumFree } = budget.stop()
-  process.stderr.write(`crabpad-test-memory min-free=${Math.round(minimumFree / 1048576)}MiB stop-below=${minimumFreeMb}MiB workers=${workers}\n`)
+  process.stderr.write(`crabkit-test-memory min-free=${Math.round(minimumFree / 1048576)}MiB stop-below=${minimumFreeMb}MiB workers=${workers}\n`)
   if (spawnError) throw spawnError
   if (reason === 'deadline') return 124
   if (reason === 'memory') return 125
-  if (signal) process.stderr.write(`crabpad-test-signal=${signal}\n`)
+  if (signal) process.stderr.write(`crabkit-test-signal=${signal}\n`)
   if (checkReceipts) {
     if (captured > MAX_CAPTURE_CHARS) throw new Error('Node test output exceeded the TAP verification limit')
     const stdout = chunks.join('')
@@ -155,7 +155,7 @@ async function runProjectTests(root) {
   // Project testing can be exercised in the repository's node:test workers.
   // Never carry the outer worker context or outer journal path into a nested run.
   const sourceEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
-    !/^(?:NODE_TEST_CONTEXT|CRABPAD_NODE_TEST_JOURNAL)$/i.test(key)))
+    !/^(?:NODE_TEST_CONTEXT|CRABKIT_NODE_TEST_JOURNAL)$/i.test(key)))
   return runTests({ root, target, files, journal, sourceEnv, checkReceipts: true })
 }
 

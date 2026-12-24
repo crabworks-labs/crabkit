@@ -4,7 +4,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const Module = require('node:module')
 
-const AUTHOR_CONFIG = 'crabpad.config.cjs'
+const AUTHOR_CONFIG = 'crabkit.config.cjs'
 const LEGACY_CONFIG = 'native.config.json'
 const INVALID_ENTRY = 'Invalid author entry'
 const MIN_WINDOW_DIM = 200

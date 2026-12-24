@@ -22,12 +22,12 @@ const {
 const sdkRoot = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const pagePath = join(sdkRoot, 'examples/scaffold/App.vue')
 const nativeBarrel = join(sdkRoot, 'vue-native/components/native/index.ts')
-// `crabpad-ui` is not an installed package: the SDK build supplies it as an esbuild alias
+// `crabkit-ui` is not an installed package: the SDK build supplies it as an esbuild alias
 // (project/scaffold-project.cjs). Reproduce that alias so SDK author pages resolve it.
-const crabpadUiAlias = {
-  name: 'crabpad-ui-alias',
+const crabkitUiAlias = {
+  name: 'crabkit-ui-alias',
   setup(build) {
-    build.onResolve({ filter: /^crabpad-ui$/ }, () => ({ path: nativeBarrel }))
+    build.onResolve({ filter: /^crabkit-ui$/ }, () => ({ path: nativeBarrel }))
   },
 }
 const publicNames = [
@@ -58,7 +58,7 @@ function bundle(contents, extraPlugins = []) {
     metafile: true,
     alias: { vue: NATIVE_VUE, '@css-render/vue3-ssr': CSSR_NATIVE },
     nodePaths: [join(sdkRoot, 'node_modules')],
-    plugins: [crabpadUiAlias, naiveEsmPlugin, nativeVuePlugin, ...extraPlugins, vueSfcPlugin],
+    plugins: [crabkitUiAlias, naiveEsmPlugin, nativeVuePlugin, ...extraPlugins, vueSfcPlugin],
     logLevel: 'silent',
   })
 }
@@ -108,9 +108,9 @@ function sourceDescriptor() {
   return descriptor
 }
 
-test('the crabpad-ui alias resolves the SDK native barrel and exposes exactly the declared aliases', async () => {
+test('the crabkit-ui alias resolves the SDK native barrel and exposes exactly the declared aliases', async () => {
   const result = await bundle(`
-    import * as api from 'crabpad-ui'
+    import * as api from 'crabkit-ui'
     import * as internal from './vue-native/components/native/index.ts'
     export const names = Object.keys(api).sort()
     export const aliasesMatch = Object.keys(api).every((key) => api[key] === internal[key])
@@ -130,11 +130,11 @@ test('native runtime-dom guard still rejects a direct browser runtime import', a
   )
 })
 
-test('scaffold imports only vue and crabpad-ui, has local refs, and uses unscoped prefixed CSS', async () => {
+test('scaffold imports only vue and crabkit-ui, has local refs, and uses unscoped prefixed CSS', async () => {
   const descriptor = sourceDescriptor()
   assert.equal(descriptor.script, null, 'one script setup, no extra component module')
   const script = compileScript(descriptor, { id: 'scaffold-contract' })
-  assert.deepEqual([...new Set(Object.values(script.imports).map((item) => item.source))].sort(), ['crabpad-ui', 'vue'])
+  assert.deepEqual([...new Set(Object.values(script.imports).map((item) => item.source))].sort(), ['crabkit-ui', 'vue'])
   for (const [name, initial] of [['count', '0'], ['enabled', 'false'], ['selection', "'native'"], ['overlayOpen', 'false']]) {
     assert.match(descriptor.scriptSetup.content, new RegExp(`\\b${name}\\s*=\\s*ref(?:<[^>]+>)?\\(${initial}\\)`), `local ref ${name}`)
   }
@@ -306,11 +306,11 @@ test('layout source seal covers exactly the sealed fixture and stays read-only',
     createVueSfcPlugin({ sourceSeal: fixture }),
   ])
   const sealedOutput = sealed.outputFiles[0].text
-  assert.ok(sealedOutput.includes('__crabpadLayoutSourceHash'), 'the sealed fixture must carry the layout source digest')
+  assert.ok(sealedOutput.includes('__crabkitLayoutSourceHash'), 'the sealed fixture must carry the layout source digest')
   assert.ok(sealedOutput.includes(digest), 'the seal must be the sha256 of the exact sealed file')
-  assert.match(sealedOutput, /__crabpadLayoutSourceHash.,\s*\{\s*value\s*:/, 'the seal is a data property, not a setter probe')
+  assert.match(sealedOutput, /__crabkitLayoutSourceHash.,\s*\{\s*value\s*:/, 'the seal is a data property, not a setter probe')
   const plain = await bundle("export { default } from './examples/scaffold/App.vue'", [
     createVueSfcPlugin({ sourceSeal: fixture }),
   ])
-  assert.equal(plain.outputFiles[0].text.includes('__crabpadLayoutSourceHash'), false, 'only the sealed file is sealed')
+  assert.equal(plain.outputFiles[0].text.includes('__crabkitLayoutSourceHash'), false, 'only the sealed file is sealed')
 })

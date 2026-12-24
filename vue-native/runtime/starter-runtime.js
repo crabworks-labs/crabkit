@@ -132,7 +132,7 @@ export function mountNative(Component, options = {}) {
   globalThis.__vlinePendingPointerCapture = new Map()
   const timers = installTimers === false ? null : installPreviewTimers(shell.onError)
   const renderer = createRenderer({ patchProp: shell.patchProp, ...shell.nodeOps })
-  globalThis.__crabpadVue = vue
+  globalThis.__crabkitVue = vue
   const props = reactive({})
   const files = new Map()
   const filePending = new Map()
@@ -178,8 +178,8 @@ export function mountNative(Component, options = {}) {
     },
     onError: shell.onError,
   })
-  globalThis.crabpad = Object.freeze({
-    ...(globalThis.crabpad && typeof globalThis.crabpad === 'object' ? globalThis.crabpad : {}),
+  globalThis.crabkit = Object.freeze({
+    ...(globalThis.crabkit && typeof globalThis.crabkit === 'object' ? globalThis.crabkit : {}),
     invoke: hostApi.invoke,
     window: windowCtrl.api,
     windows: hostApi.windows,
@@ -436,11 +436,11 @@ export function mountNative(Component, options = {}) {
     },
     devPatch(json) {
       const hmr = globalThis.__VUE_HMR_RUNTIME__
-      if (!hmr || !globalThis.__crabpadDevComponents) throw new Error('development updates are disabled')
+      if (!hmr || !globalThis.__crabkitDevComponents) throw new Error('development updates are disabled')
       const patches = JSON.parse(json)
       const changed = []
       for (const patch of patches) {
-        if (!globalThis.__crabpadDevComponents.has(patch.id)) throw new Error(`unknown development component: ${patch.id}`)
+        if (!globalThis.__crabkitDevComponents.has(patch.id)) throw new Error(`unknown development component: ${patch.id}`)
         const render = new Function(`${patch.code}\nreturn render`)()
         if (typeof render !== 'function') throw new Error(`invalid render patch: ${patch.id}`)
         changed.push([patch.id, render])

@@ -30,13 +30,13 @@ test('product inventory records owner approval for this runtime and rejects stri
   t.after(() => fs.rmSync(base, { recursive: true, force: true }))
   const source = path.join(base, 'product'), cargoDirectory = path.join(base, 'cargo')
   fs.mkdirSync(source)
-  const runtime = path.join(source, 'crabpad.exe')
+  const runtime = path.join(source, 'crabkit.exe')
   const runtimeBytes = Buffer.from('MZ fixture')
   fs.writeFileSync(runtime, runtimeBytes)
   // Application-shaped fixtures: the SDK repository owns no product manifest, so the test writes
   // one (plus its license text and owner approval) into its own temporary directory.
   const manifest = path.join(base, 'fixture-Cargo.toml'), license = path.join(base, 'fixture-LICENSE')
-  fs.writeFileSync(manifest, '[package]\nname = "crabpad"\nversion = "0.0.0"\nlicense = "Apache-2.0"\n')
+  fs.writeFileSync(manifest, '[package]\nname = "crabkit"\nversion = "0.0.0"\nlicense = "Apache-2.0"\n')
   fs.writeFileSync(license, 'Apache License 2.0 fixture text\n')
   const text = fs.readFileSync(license)
   const registrySource = 'registry+https://example.invalid/cargo'
@@ -52,13 +52,13 @@ test('product inventory records owner approval for this runtime and rejects stri
   fs.writeFileSync(lockDocument, `version = 4\n\n[[package]]\nname = "registry-fixture"\nversion = "0.0.0"\nsource = "${registrySource}"\nchecksum = "${checksum}"\n`)
   const approval = path.join(base, 'owner-approval.json')
   fs.writeFileSync(approval, JSON.stringify({
-    schemaVersion: 1, project: 'CrabPad', rightsHolder: 'swords', license: 'Apache-2.0',
+    schemaVersion: 1, project: 'CrabKit', rightsHolder: 'swords', license: 'Apache-2.0',
     scope: 'current-application-owned-materials', basis: 'fixture-approval',
     decision: 'approved', statement: 'fixture owner approval statement',
   }))
   const licenseFiles = [{ path: license, bytes: text.length, sha256: digest(text) }]
   const registryLicenseFiles = [{ path: path.join(archiveRoot, 'LICENSE'), bytes: text.length, sha256: digest(text) }]
-  captureCargo({ packages: [{ name: 'crabpad', version: '0.0.0', license: 'Apache-2.0', manifest, licenseFiles },
+  captureCargo({ packages: [{ name: 'crabkit', version: '0.0.0', license: 'Apache-2.0', manifest, licenseFiles },
     { name: 'registry-fixture', version: '0.0.0', license: 'Apache-2.0 OR MIT', manifest: path.join(archiveRoot, 'Cargo.toml'), licenseFiles: registryLicenseFiles, source: registrySource,
       sourceEvidence: { lockDocument, lockDocumentSha256: digest(fs.readFileSync(lockDocument)), archive, checksum } }],
     runtime, directory: cargoDirectory })
@@ -76,7 +76,7 @@ test('product inventory records owner approval for this runtime and rejects stri
     fs.writeFileSync(path.join(source, name), name)
     return [name, digest(name)]
   }))
-  const bundleMetadata = { buildId, bundleSha256, inputs: { 'crabpad.js': {} } }
+  const bundleMetadata = { buildId, bundleSha256, inputs: { 'crabkit.js': {} } }
   const input = { source, buildId, runtime, cargoDirectory, javascript: [], assetLicenseIndex, bundleMetadata }
   assert.throws(() => writeDistribution(input), /owner approval/i)
   const wrong = path.join(base, 'wrong.json')

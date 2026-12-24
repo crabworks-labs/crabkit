@@ -7,7 +7,7 @@ const BUNDLES = Object.freeze(['app.cjs'])
 const INPUTS_PATH = 'app-esbuild-inputs.json'
 const hex = /^[a-f0-9]{64}$/
 // Bundle inputs may come from the sibling SDK checkout, so a relative name can lead with
-// parent segments ("../crabpad-sdk/..."). Those are allowed as evidence names; once a real
+// parent segments ("../crabkit/..."). Those are allowed as evidence names; once a real
 // segment starts, the path stays plain: no empty, '.' or further '..' segments.
 const portable = name => {
   if (typeof name !== 'string' || !name || /[:\\\x00-\x1f]/.test(name)) return false

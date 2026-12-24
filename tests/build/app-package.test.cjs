@@ -51,7 +51,7 @@ function packageFixture(t) {
   const buildOutput = path.join(target, 'build', STAMPS.buildId)
   const distribution = path.join(target, 'dist-app')
   const packageName = 'fixture-app-app-v0.1.0'
-  const sdkNative = path.join(root, 'sdk', '.artifacts', 'crabpad-sdk', 'starter', 'native')
+  const sdkNative = path.join(root, 'sdk', '.artifacts', 'crabkit', 'starter', 'native')
 
   write(path.join(target, 'current.txt'), `${STAMPS.buildId}\n`)
   write(path.join(buildOutput, 'app.cjs'), 'console.log("fixture")\n')
@@ -66,7 +66,7 @@ function packageFixture(t) {
   write(path.join(root, 'assets', 'models', 'weights', 'model.bin'), 'model-weights\n')
   write(path.join(root, 'assets', 'models', 'skip-me.bin'), 'skipped\n')
   write(path.join(root, 'assets', 'models', 'readme.txt'), 'model readme\n')
-  write(path.join(sdkNative, 'crabpad-native.exe'), 'MZ-fixture-sdk\n')
+  write(path.join(sdkNative, 'crabkit-native.exe'), 'MZ-fixture-sdk\n')
 
   const app = {
     root,
@@ -86,7 +86,7 @@ function packageFixture(t) {
     config: { app: { name: 'Fixture App', identifier: 'fixture.app' } },
     licenses: { approval: null, sources: null, assetIndex: null, declared: [] },
     build: { nodeModules: path.join(root, 'node_modules'), maxRunMinutes: 10, minFreeMemoryMb: 4096 },
-    sdk: { root: path.join(root, 'sdk'), artifact: path.join(root, 'sdk', '.artifacts', 'crabpad-sdk'), native: sdkNative },
+    sdk: { root: path.join(root, 'sdk'), artifact: path.join(root, 'sdk', '.artifacts', 'crabkit'), native: sdkNative },
     installer: null, verifyGates: [], nodeTests: { roots: [] },
   }
   return { root, target, buildOutput, distribution, packageName, packageDir: app.paths.package, archive: app.paths.archive, deliverables: app.paths.deliverables, sdkNative, app }
@@ -95,7 +95,7 @@ function packageFixture(t) {
 function packageIo(fixture, { manifest = null } = {}) {
   const calls = []
   const logs = []
-  const native = path.join(fixture.sdkNative, 'crabpad-native.exe')
+  const native = path.join(fixture.sdkNative, 'crabkit-native.exe')
   const run = async (command, args, options = {}) => {
     calls.push({ command, args, options })
     if (command === native) {
@@ -168,7 +168,7 @@ test('packageApplication copies the generation, applies tree skip/require, seals
   assert.deepEqual(calls[0].args, ['--prepare'])
   assert.equal(calls[0].options.cwd, fixture.root)
   assert.equal(calls[0].options.env.FIXTURE, '1')
-  const sealer = calls.find(call => call.command === path.join(fixture.sdkNative, 'crabpad-native.exe'))
+  const sealer = calls.find(call => call.command === path.join(fixture.sdkNative, 'crabkit-native.exe'))
   assert.ok(sealer, 'the SDK sealer runs on the staged tree')
   assert.deepEqual(sealer.args, ['--write-manifest', path.join(fixture.distribution, `.${fixture.packageName}-staging-${process.pid}`, fixture.packageName), '--build-id', STAMPS.buildId, '--generated-at', STAMPS.now])
   assert.equal(calls.filter(call => call.command.toLowerCase().endsWith('tar.exe')).length, 2)
@@ -268,10 +268,10 @@ test('packageApplication names the missing executable and the missing SDK manife
   }
   {
     const fixture = packageFixture(t)
-    fs.rmSync(path.join(fixture.sdkNative, 'crabpad-native.exe'))
+    fs.rmSync(path.join(fixture.sdkNative, 'crabkit-native.exe'))
     const { io } = packageIo(fixture)
     await assert.rejects(packageApplication(fixture.app, io),
-      /SDK manifest sealer is missing: .*crabpad-native\.exe\. Build the SDK first \(npm run build in crabpad-sdk\)\./)
+      /SDK manifest sealer is missing: .*crabkit-native\.exe\. Build the SDK first \(npm run build in crabkit\)\./)
     assert.deepEqual(fs.readdirSync(fixture.distribution), [])
   }
 })

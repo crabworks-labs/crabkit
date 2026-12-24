@@ -6,7 +6,7 @@ const path = require('node:path')
 const { resolveSdkBuildPaths, assertPlainTree } = require('../build/build-paths.cjs')
 const { createRunner } = require('../build/build-pipeline.cjs')
 const { parseArgs, validateOptions, loadSdkBuildPolicy, describeConcurrency } = require('../build/build-policy.cjs')
-const { prepareEnvironment, runSdkBuild } = require('../crabpad-build.cjs')
+const { prepareEnvironment, runSdkBuild } = require('../crabkit-build.cjs')
 const { artifactDirectory } = require('../sdk-artifact.cjs')
 const { withResourceLock } = require('../testing/resource-lock.cjs')
 
@@ -14,7 +14,7 @@ const SDK_ROOT = path.resolve(__dirname, '..')
 
 async function main(args = process.argv.slice(2)) {
   const options = validateOptions(parseArgs(args))
-  if (!options.sdk) throw new Error('build-sdk only builds the SDK (npm run build); an application release runs via crabpad-sdk')
+  if (!options.sdk) throw new Error('build-sdk only builds the SDK (npm run build); an application release runs via crabkit')
   const policy = loadSdkBuildPolicy()
   const paths = resolveSdkBuildPaths(SDK_ROOT)
   const env = prepareEnvironment(paths, policy)

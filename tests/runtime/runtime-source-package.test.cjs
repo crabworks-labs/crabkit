@@ -7,9 +7,9 @@ const { spawnSync } = require('node:child_process')
 const crypto = require('node:crypto')
 
 const ROOT = path.resolve(__dirname, '../..')
-const CRATES = ['crabpad-assets', 'crabpad-runtime', 'crabpad-stylec', 'crabpad-audio']
+const CRATES = ['crabkit-assets', 'crabkit-runtime', 'crabkit-stylec', 'crabkit-audio']
 // 脱仓源码包里会创建 wgpu 设备的测试二进制（rg `Renderer::new_(offscreen|windowed)|request_adapter`）：
-// crabpad-runtime lib / crabpad-native bin 的 #[cfg(test)] 模块、tests/ 下 18 个像素契约、
+// crabkit-runtime lib / crabkit-native bin 的 #[cfg(test)] 模块、tests/ 下 18 个像素契约、
 // message-lifecycle 的 harness 都命中。它们只能在持 gpu-renderer 锁时串行跑，像素断言已由
 // runtime-boundary / native-file-author / image-* 等 Node 文件各跑一遍；脱仓这里只需证明它们
 // 链接出来（--list 分母闸），运行阶段只跑非 GPU 二进制，不再占 GPU 锁。
@@ -139,7 +139,7 @@ test('runtime, assets and style compiler compile and test after copying only the
     fonts.push({ path: name, size: after.length, sha256: crypto.createHash('sha256').update(after).digest('hex') })
   }
   fs.writeFileSync(path.join(out, 'test-fonts.json'), JSON.stringify(fonts, null, 2) + '\n', { flag: 'wx' })
-  fs.writeFileSync(path.join(work, 'Cargo.toml'), '[workspace]\nmembers = ["crates/crabpad-assets", "crates/crabpad-runtime", "crates/crabpad-stylec", "crates/crabpad-audio"]\nresolver = "3"\n\n[profile.dev]\ndebug = 0\n\n[workspace.lints.rust]\nwarnings = "deny"\n')
+  fs.writeFileSync(path.join(work, 'Cargo.toml'), '[workspace]\nmembers = ["crates/crabkit-assets", "crates/crabkit-runtime", "crates/crabkit-stylec", "crates/crabkit-audio"]\nresolver = "3"\n\n[profile.dev]\ndebug = 0\n\n[workspace.lints.rust]\nwarnings = "deny"\n')
   assert.equal(fs.existsSync(path.join(work, 'src')), false)
   assert.equal(fs.existsSync(path.join(work, 'ui')), false)
   assert.equal(fs.existsSync(path.join(work, 'tools')), false)
@@ -151,7 +151,7 @@ test('runtime, assets and style compiler compile and test after copying only the
   const target = path.join(parentTarget, 'tools-tests', 'source-package')
   assert.ok(target !== parentTarget && inside(target, parentTarget), 'detached compilation must use a separate child target, not overwrite current release binaries')
   assert.ok(inside(target, path.join(parentTarget, 'tools-tests')), 'detached Cargo outputs must stay under the selected target tools-tests directory')
-  const protectedFiles = ['crabpad-native.exe', 'crabpad-stylec.exe']
+  const protectedFiles = ['crabkit-native.exe', 'crabkit-stylec.exe']
     .map(name => path.join(parentTarget, 'release', name))
   const identities = () => Object.fromEntries(protectedFiles.map(file => {
     try { return [file, { sha256: crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex') }] }
@@ -160,7 +160,7 @@ test('runtime, assets and style compiler compile and test after copying only the
   const before = identities()
   const options = {
     cwd: work, encoding: 'utf8', timeout: 900000, maxBuffer: 32 * 1024 * 1024,
-    env: { ...process.env, CARGO_TARGET_DIR: target, TEMP: tmp, TMP: tmp, CRABPAD_TEST_TMP: tmp, CRABPAD_TEST_FONT_DIR: fontDirectory },
+    env: { ...process.env, CARGO_TARGET_DIR: target, TEMP: tmp, TMP: tmp, CRABKIT_TEST_TMP: tmp, CRABKIT_TEST_FONT_DIR: fontDirectory },
   }
   const compiled = spawnSync('cargo', ['test', '--offline', '--workspace', '--all-targets', '--no-run'], options)
   fs.writeFileSync(path.join(out, 'compile.stdout.log'), compiled.stdout || '')

@@ -53,7 +53,7 @@ function createScaffold(directory, options = {}) {
   const sdkRoot = path.resolve(options.sdkRoot || SDK_ROOT)
   const template = normalizeTemplate(options.template)
   if (fs.existsSync(directory)) throw new Error(`Output already exists; refusing overwrite: ${directory}`)
-  const componentSource = path.join(sdkRoot, 'crates/crabpad-runtime/src/vline/native-naive.tbl')
+  const componentSource = path.join(sdkRoot, 'crates/crabkit-runtime/src/vline/native-naive.tbl')
   const componentBytes = fs.readFileSync(componentSource)
   const target = path.resolve(sdkRoot, process.env.CARGO_TARGET_DIR || 'target')
   const sources = [
@@ -62,8 +62,8 @@ function createScaffold(directory, options = {}) {
     ['export/css-capabilities.json', 'native/css-capabilities.json'],
     ...['build', 'testing', 'project', 'licenses', 'vue-native'].map(name => [name, `native/${name}`]),
     ['assets/licenses', 'native/assets/licenses'],
-    [path.join(target, 'release/crabpad-native.exe'), 'native/crabpad-native.exe'],
-    [path.join(target, 'release/crabpad-stylec.exe'), 'native/crabpad-stylec.exe'],
+    [path.join(target, 'release/crabkit-native.exe'), 'native/crabkit-native.exe'],
+    [path.join(target, 'release/crabkit-stylec.exe'), 'native/crabkit-stylec.exe'],
     [componentSource, 'native/components.tbl'],
     ['assets/fonts', 'native/fonts'],
   ]
@@ -89,7 +89,7 @@ function createScaffold(directory, options = {}) {
   const packages = require('./cargo-licenses.cjs').cargoPackages(sdkRoot)
   require('../licenses/license-materials.cjs').captureCargo({
     packages,
-    runtime: path.join(directory, 'native/crabpad-native.exe'),
+    runtime: path.join(directory, 'native/crabkit-native.exe'),
     directory: path.join(directory, 'native/cargo-licenses'),
   })
   const checkCopies = () => {

@@ -2,7 +2,7 @@
 //
 // 只做重命名导出，因此 API、props、插槽与类名（n-card / n-button / …）与
 // naive 完全一致；外观由构建期从 naive 样式模块提取的
-// crates/crabpad-runtime/src/vline/native-naive.tbl 供给 V 线 CSS 规则表，组件根节点的 inline
+// crates/crabkit-runtime/src/vline/native-naive.tbl 供给 V 线 CSS 规则表，组件根节点的 inline
 // --n-* 变量经元素级级联求值。
 //
 // 用组件级深路径而非包根入口：包根 `export *` 会带上 discrete 等依赖
@@ -32,7 +32,7 @@ export { NSelect as AppSelect } from 'naive-ui/es/select'
 export { NSwitch as AppSwitch } from 'naive-ui/es/switch'
 export { NTag as AppTag } from 'naive-ui/es/tag'
 
-// 主题：naive 只提供 light（缺省）/ dark 两套。CrabPad 的 green 是 chrome 底座
+// 主题：naive 只提供 light（缺省）/ dark 两套。CrabKit 的 green 是 chrome 底座
 // （CSS 变量层）概念，naive 组件在 green 下仍走 light 主题，由外层 chrome 变量
 // 提供底色，故此处不派生 green 主题对象。
 // 深路径 `themes/dark` 是**两段**模块路径，build-ui.cjs 的 naive-esm 插件按

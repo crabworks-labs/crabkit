@@ -22,7 +22,7 @@ function nestedLicense(pkg, directory){
     provenance:'exact-version registry archive member' }]
 }
 
-function cargoPackages(root, rootPackage = 'crabpad-runtime'){
+function cargoPackages(root, rootPackage = 'crabkit-runtime'){
   const lockDocument = path.join(root, 'Cargo.lock')
   const lockBytes = fs.readFileSync(lockDocument)
   const lockDocumentSha256 = sha256(lockBytes)

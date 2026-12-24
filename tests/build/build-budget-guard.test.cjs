@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { nestedCargoBudget } = require('../../testing/test-runner.cjs')
 const { pruneStaleCargoArtifacts } = require('../../build/clean-target.cjs')
-const { cleanupSdkOutputs } = require('../../crabpad-build.cjs')
+const { cleanupSdkOutputs } = require('../../crabkit-build.cjs')
 const { testTempRoot } = require('../helpers/project-temp.cjs')
 
 const ROOT = path.resolve(__dirname, '../..')
@@ -15,8 +15,8 @@ const ROOT = path.resolve(__dirname, '../..')
 // live at the top level of `tests/`; all other integration tests belong under a consolidated suite
 // directory such as `tests/contracts/main.rs`.
 const ALLOWED_TOP_LEVEL_TESTS = Object.freeze({
-  'crates/crabpad-runtime/tests': ['component-tree.rs', 'render-pipeline.rs', 'starter-hmr.rs'],
-  'crates/crabpad-stylec/tests': [],
+  'crates/crabkit-runtime/tests': ['component-tree.rs', 'render-pipeline.rs', 'starter-hmr.rs'],
+  'crates/crabkit-stylec/tests': [],
 })
 
 test('Rust integration tests stay consolidated to prevent release link-time and RAM explosion', () => {

@@ -1,12 +1,12 @@
-// Cross-platform host RPC & Event Bus client for CrabPad Native Vue SDK:
-// - `crabpad.invoke(command, params)`: extensible custom backend RPC
-// - `crabpad.events`: emit(event, payload) / emitTo(label, event, payload) / listen(event, cb) / once(event, cb)
-// - `crabpad.windows`: open(label, options) / close(label) / focus(label) / list()
-// - `crabpad.clipboard`: readText() / writeText(text)
-// - `crabpad.store`: get(key) / set(key, value) / remove(key) / keys() / clear()
-// - `crabpad.dialog`: saveFile(options) / openFolder(options) / message(options)
-// - `crabpad.shell`: openExternal(url)
-// - `crabpad.app`: getInfo()
+// Cross-platform host RPC & Event Bus client for CrabKit Native Vue SDK:
+// - `crabkit.invoke(command, params)`: extensible custom backend RPC
+// - `crabkit.events`: emit(event, payload) / emitTo(label, event, payload) / listen(event, cb) / once(event, cb)
+// - `crabkit.windows`: open(label, options) / close(label) / focus(label) / list()
+// - `crabkit.clipboard`: readText() / writeText(text)
+// - `crabkit.store`: get(key) / set(key, value) / remove(key) / keys() / clear()
+// - `crabkit.dialog`: saveFile(options) / openFolder(options) / message(options)
+// - `crabkit.shell`: openExternal(url)
+// - `crabkit.app`: getInfo()
 //
 // Requests are batched through the root node's `__hostRequests` prop and settled
 // when the native host replies via `VLINE.hostResult(json)`. Cross-window events
@@ -276,49 +276,49 @@ export function createHostApi({ enqueue, onError }) {
 }
 
 export function invoke(command, params) {
-  const fn = globalThis.crabpad?.invoke
-  if (typeof fn !== 'function') throw new Error('crabpad.invoke is only available inside the CrabPad native runtime')
+  const fn = globalThis.crabkit?.invoke
+  if (typeof fn !== 'function') throw new Error('crabkit.invoke is only available inside the CrabKit native runtime')
   return fn(command, params)
 }
 
 export function useClipboard() {
-  const api = globalThis.crabpad?.clipboard
-  if (!api) throw new Error('crabpad.clipboard is only available inside the CrabPad native runtime')
+  const api = globalThis.crabkit?.clipboard
+  if (!api) throw new Error('crabkit.clipboard is only available inside the CrabKit native runtime')
   return api
 }
 
 export function useStore() {
-  const api = globalThis.crabpad?.store
-  if (!api) throw new Error('crabpad.store is only available inside the CrabPad native runtime')
+  const api = globalThis.crabkit?.store
+  if (!api) throw new Error('crabkit.store is only available inside the CrabKit native runtime')
   return api
 }
 
 export function useDialog() {
-  const api = globalThis.crabpad?.dialog
-  if (!api) throw new Error('crabpad.dialog is only available inside the CrabPad native runtime')
+  const api = globalThis.crabkit?.dialog
+  if (!api) throw new Error('crabkit.dialog is only available inside the CrabKit native runtime')
   return api
 }
 
 export function useShell() {
-  const api = globalThis.crabpad?.shell
-  if (!api) throw new Error('crabpad.shell is only available inside the CrabPad native runtime')
+  const api = globalThis.crabkit?.shell
+  if (!api) throw new Error('crabkit.shell is only available inside the CrabKit native runtime')
   return api
 }
 
 export function useApp() {
-  const api = globalThis.crabpad?.app
-  if (!api) throw new Error('crabpad.app is only available inside the CrabPad native runtime')
+  const api = globalThis.crabkit?.app
+  if (!api) throw new Error('crabkit.app is only available inside the CrabKit native runtime')
   return api
 }
 
 export function useEvents() {
-  const api = globalThis.crabpad?.events
-  if (!api) throw new Error('crabpad.events is only available inside the CrabPad native runtime')
+  const api = globalThis.crabkit?.events
+  if (!api) throw new Error('crabkit.events is only available inside the CrabKit native runtime')
   return api
 }
 
 export function useWindows() {
-  const api = globalThis.crabpad?.windows
-  if (!api) throw new Error('crabpad.windows is only available inside the CrabPad native runtime')
+  const api = globalThis.crabkit?.windows
+  if (!api) throw new Error('crabkit.windows is only available inside the CrabKit native runtime')
   return api
 }

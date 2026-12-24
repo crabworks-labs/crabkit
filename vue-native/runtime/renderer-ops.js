@@ -11,7 +11,7 @@
 //   setText / setElementText / parentNode / nextSibling / querySelector? /
 //   setScopeId? / cloneNode? / insertStaticContent?
 //
-// 本模块只负责「DOM 面 → ops 流」的翻译；ops 由控件层（crates/crabpad-runtime/src/vline/tree.rs）replay 成树。
+// 本模块只负责「DOM 面 → ops 流」的翻译；ops 由控件层（crates/crabkit-runtime/src/vline/tree.rs）replay 成树。
 // 几何权威仍在 Rust（taffy），故元素上的 getBoundingClientRect 等恒 0、querySelector 恒 null。
 //
 // 第十五批 B（2026-10-23）：原 dom-ops.js（HTML 片段解析）折入本文件——它是本模块

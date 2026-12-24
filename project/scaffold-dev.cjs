@@ -31,7 +31,7 @@ function devIdentity(inputs, root, compiler, scopeHash, readSource = file => fs.
           throw new Error(`${file}: development template has unsupported external imports`)
         }
         const bindings = node.specifiers.map(specifier => `${specifier.imported.name}: ${specifier.local.name}`).join(', ')
-        edits.push({ start: node.start, end: node.end, text: `const {${bindings}} = globalThis.__crabpadVue;` })
+        edits.push({ start: node.start, end: node.end, text: `const {${bindings}} = globalThis.__crabkitVue;` })
       } else if (node.type === 'ExportNamedDeclaration' && node.declaration?.type === 'FunctionDeclaration' && node.declaration.id?.name === 'render') {
         edits.push({ start: node.start, end: node.declaration.start, text: '' })
       } else if (node.type.startsWith('Export')) {

@@ -1,6 +1,6 @@
 # Batch30 CSS 能力与验证边界
 
-> **当前源码指针（2026-12-22）**：共享实现现位于 `crates/crabpad-runtime/` 与 `crates/crabpad-stylec/`，作者夹具位于 `tests/fixtures/`。本文 Batch30 的旧路径、日志与数值保留为历史记录，不表示旧目录或证据仍在场；当前索引见 [README](../../../README.md)。
+> **当前源码指针（2026-12-22）**：共享实现现位于 `crates/crabkit-runtime/` 与 `crates/crabkit-stylec/`，作者夹具位于 `tests/fixtures/`。本文 Batch30 的旧路径、日志与数值保留为历史记录，不表示旧目录或证据仍在场；当前索引见 [README](../../../README.md)。
 
 > **证据留痕说明（2026-11-19）**：本文引用的历史证据已随文档与构建目录整理清理，不再在盘上；结论文字保留为历史记录，git 历史可查。当前验收口径见 `docs/build-release/design.md`。
 
@@ -45,7 +45,7 @@
 ### 已闭合与仍缺失的验收
 
 - QuickJS 原先只留 frames-only stack，吞掉 `Unknown layout case` message。五条真实错误路径 RED 为 **35/70 通过、35 失败**，修复后目标 **70/70**，随后重打 bundle，并在 postfix-35 的真实 CLI 中取得 **13/13**。证据为 `target/verify/batch30-context/ops-core-error-diagnostic-KxHRckNE/` 与 `postfix-35/cli/`；原 `native-validation-eBsSrm/verification-result.json` 的 **12/13 FAIL** 保持不变。
-- postfix-35 真跑当时的各档 bundle、工具壳、scratch styles 与产品 release 构建；生成的作者规则表与当时的业务表副本逐字节相同，两张规则表哈希未变（该双轨副本已在双仓收口中废除：现行唯一作者样式表由 `crabpad-stylec --compile-ui ui/src` 为每个应用现编出 `author.tbl`，源码树不再签入 `.tbl` 副本）。`postfix-35/build-before.json` / `build-after.json` 记录实际产物身份，前 16 档检查前后输入哈希一致。**未 clean，不能当最终构建收口**。
+- postfix-35 真跑当时的各档 bundle、工具壳、scratch styles 与产品 release 构建；生成的作者规则表与当时的业务表副本逐字节相同，两张规则表哈希未变（该双轨副本已在双仓收口中废除：现行唯一作者样式表由 `crabkit-stylec --compile-ui ui/src` 为每个应用现编出 `author.tbl`，源码树不再签入 `.tbl` 副本）。`postfix-35/build-before.json` / `build-after.json` 记录实际产物身份，前 16 档检查前后输入哈希一致。**未 clean，不能当最终构建收口**。
 - final23 原轮 **15/16**（缺样式报告）及另次 coverage-sheet 复跑的日志仍保留；postfix-35 的 **16/16** 是新产品上的完整子集单轮，不是把历史单项拼起来。
 - strict import 重建浏览器参照后，三项来源封印与 `browser-final-23/browser-results.json` 原始采集一致，才复用这些**既有真实测量**与新产品对照；本轮未重新启动浏览器。34 个通过组合为 **17 family × 两种 CSS 宽度（480、960）× 实际 DPR=1**。其余 68 个唯一失败原因均为 `side=browser`、`kind=schema`、`message="Missing envelope"`：DPR=1.5 缺 34 条，DPR=2 缺 34 条。没有放宽 1 物理 px 阈值、缩矩阵或伪造 DPR。
 - legacy webref 本轮 **NOT_RUN**，当前脚本的 shell 浏览器启动路径不在 agent 路径执行；完整 **18 项 verify 未完成**，无最终 clean 后验收、package 或 `archive-evidence` 产品收口。红闸不组包。
@@ -58,14 +58,14 @@
 
 | 能力 | 本批覆盖范围与判据 | 不应外推的范围 |
 |---|---|---|
-| 类型化长度 `px` / `%` / `auto` | `crates/crabpad-runtime/src/vline/style.rs` 的 `Dim` 保留单位；在已接线的尺寸、间距与布局属性中消费，不把百分比先伪装成 px。px 控制例逐轴检查。 | 不是所有属性、单位或复杂表达式都已支持。 |
+| 类型化长度 `px` / `%` / `auto` | `crates/crabkit-runtime/src/vline/style.rs` 的 `Dim` 保留单位；在已接线的尺寸、间距与布局属性中消费，不把百分比先伪装成 px。px 控制例逐轴检查。 | 不是所有属性、单位或复杂表达式都已支持。 |
 | px padding / margin、负 margin | 简写与边长声明进入布局；`padding-margin-px`、`negative-margin` 检查位置与尺寸。 | 不认证完整块格式化上下文或 margin collapse。 |
 | 自动 margin | `margin-auto-block` 的水平居中、`margin-auto-flex` 的可用主轴空间吸收；Rust 对应测试分别断言。 | 不承诺所有书写模式、auto 组合与内在尺寸情况。 |
 | 百分比 padding / margin / gap | padding 与 margin 的上下左右百分比按包含块**宽度**解析；gap 区分行列轴。覆盖 `percentage-padding`、`percentage-margin`、`percentage-gap`。 | 不外推到不定尺寸、任意嵌套或完整百分比 sizing 算法。 |
 | `content-box` / `border-box` | 宽高是否包含 padding、border 分别验证；四边独立参与盒模型。原始未经过 CSS resolve 的旧工具树有兼容缺省，不能与 CSS 初始值混称。 | 不宣称所有替换元素和 intrinsic sizing 均符合浏览器。 |
 | Flex | 显式 row/column、主轴与交叉轴居中、`align-self:stretch`、确定空间均分，以及自动高度 column 的 `flex:1` / `flex:1 1` 省略 basis=0%；显式 0px 控制保留。 | 不是完整 flexbox 一致性认证；空盒浏览器矩阵不包含真实 Card。 |
 | Grid 居中 | `grid-center` 验证固定空盒的 `place-items:center`；其它轨道/区域实现各有 Rust 测试。 | 不能由这一个 family 推出完整 grid 排版已通过浏览器矩阵。 |
-| 跨表级联与通用选择器 | `crates/crabpad-runtime/src/vline/cssrules.rs` 合并 naive/作者表命中，先 specificity，平手按表源序与表内源序；通用选择器 `*` 及已支持的后代/子级链有行为测试。 | 分表不是 CSS cascade layers；不认证任意选择器、`@media` 或完整 `!important` 优先级。 |
+| 跨表级联与通用选择器 | `crates/crabkit-runtime/src/vline/cssrules.rs` 合并 naive/作者表命中，先 specificity，平手按表源序与表内源序；通用选择器 `*` 及已支持的后代/子级链有行为测试。 | 分表不是 CSS cascade layers；不认证任意选择器、`@media` 或完整 `!important` 优先级。 |
 | 四边 border | 上右下左宽度分别到布局；长声明可以减小或清零简写的边，不再取第一边或最大边代替全部边。`border-edges` 与 Rust 布局/文本绘制测试覆盖对应路径。 | 不代表所有 border 风格、圆角与绘制组合均已认证。 |
 | `em` 与声明源序 | 已覆盖字号解析后的 em 尺寸、padding/margin 简写与长声明互相覆盖；`em-short-long`、`em-long-short` 检查顺序，Rust 测试另覆盖字号及 DPI 处理。 | 不是所有相对单位、字体环境或样式重排的浏览器认证。 |
 | 结构伪类 | `first-child` / `last-child` / `only-child` 消费 Tree 的元素首尾标记；首尾重排、移除、隐藏兄弟、注释/文本锚点与 `:not` 有行为覆盖。 | 不宣称 `nth-child`、`:has`、`+` / `~` 或完整伪类 specificity 已支持。 |
@@ -128,7 +128,7 @@ node reference/check-layout.cjs --browser-results <实际capture index.json> --o
 
 以上入口已随 `reference/check-layout.cjs` 删除而退役，仅作为当时验收记录的说明保留，当前版本不提供浏览器结果导入检查。本轮复验当时使用已有真实输入与输出路径；这些不是永久绿色基准：源码、实际构建输入及生成 JS/CSS 三项封印必须先由新构建严格核对，错配时拒绝复用并重新真实采集，不能事后补封印。每轮 `verdict.json` 保留 `browserResultsHash`（导入文件精确字节 hash）、浏览器三个 hash、原生 exe/表/bundle hash。
 
-`--edge` 仅保留为可接受的兼容参数，不再启动任何浏览器。必须提供 `--browser-results` 或 `CRABPAD_LAYOUT_BROWSER_RESULTS`；缺导入时不会起原生测量进程或写入一套看似正常的矩阵。部分实际导入不会消除缺失 DPR 组合的 FAIL。
+`--edge` 仅保留为可接受的兼容参数，不再启动任何浏览器。必须提供 `--browser-results` 或 `CRABKIT_LAYOUT_BROWSER_RESULTS`；缺导入时不会起原生测量进程或写入一套看似正常的矩阵。部分实际导入不会消除缺失 DPR 组合的 FAIL。
 
 ### source seal 的证明边界
 

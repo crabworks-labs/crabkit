@@ -1,13 +1,13 @@
 # 按 sha256 清单校验的规则表与资产：字节必须与清单逐字节相同。
 # Windows 上 core.autocrlf=true 会把 LF 转成 CRLF 写出，而 git status 仍报「干净」
 # （比对前先做了同一转换）——后果是样式表对账与资产哈希无法复现。
-crates/crabpad-runtime/src/vline/native-naive.tbl -text
+crates/crabkit-runtime/src/vline/native-naive.tbl -text
 tools/vue-nativec/*.mjs -text whitespace=cr-at-eol
 Cargo.toml -text whitespace=cr-at-eol
 Cargo.lock -text
-crates/crabpad-stylec/** -text
-crates/crabpad-runtime/src/vline/style.rs -text
-crates/crabpad-runtime/src/vline/animation.rs -text
+crates/crabkit-stylec/** -text whitespace=cr-at-eol
+crates/crabkit-runtime/src/vline/style.rs -text
+crates/crabkit-runtime/src/vline/animation.rs -text
 assets/** -text
 export/*.json text
 package-lock.json -text whitespace=cr-at-eol

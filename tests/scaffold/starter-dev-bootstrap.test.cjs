@@ -27,7 +27,7 @@ test('cold dev diagnostics can start without compiling the broken author compone
   assert.equal(identity.revision, 1)
   assert.ok(manifest.assets.some(asset => asset.path === 'fonts/NotoSansSC-Regular.ttf'))
   assert.equal(fs.existsSync(path.join(project, 'target/current.txt')), false, 'diagnostic generation is not a successful author build')
-  const check = spawnSync(path.join(project, 'native/crabpad-native.exe'), ['--root', output, '--check'], {
+  const check = spawnSync(path.join(project, 'native/crabkit-native.exe'), ['--root', output, '--check'], {
     cwd: directory, encoding: 'utf8', timeout: 30000,
   })
   assert.equal(check.status, 0, `${check.stdout}${check.stderr}`)

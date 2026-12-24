@@ -18,8 +18,8 @@ test('framework capability matrix certifies only the renderer-supported Vue boun
   const { loadFrameworkCapabilities, frameworkCapability } = api()
   const matrix = loadFrameworkCapabilities()
   assert.equal(matrix.schemaVersion, 1)
-  assert.equal(matrix.kind, 'crabpad-framework-capabilities')
-  assert.deepEqual(matrix.renderer, { id: 'crabpad-vline', externalChrome: false })
+  assert.equal(matrix.kind, 'crabkit-framework-capabilities')
+  assert.deepEqual(matrix.renderer, { id: 'crabkit-vline', externalChrome: false })
 
   const byId = new Map(matrix.frameworks.map(entry => [entry.id, entry]))
   assert.deepEqual([...byId.keys()].sort(), ['angular', 'naive-ui', 'preact', 'react', 'svelte', 'vue'])
@@ -95,9 +95,9 @@ test('starter creation rejects an invalid matrix before creating output', () => 
   fs.readFileSync = (file, ...args) => {
     if (path.resolve(String(file)) === matrixPath) {
       return JSON.stringify({
-        kind: 'crabpad-framework-capabilities',
+        kind: 'crabkit-framework-capabilities',
         schemaVersion: 1,
-        renderer: { id: 'crabpad-vline', externalChrome: true },
+        renderer: { id: 'crabkit-vline', externalChrome: true },
         frameworks: [],
       })
     }

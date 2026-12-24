@@ -11,7 +11,7 @@ function audit(source) {
   const out = fs.mkdtempSync(path.join(testTempRoot(root), 'css-diagnostics-'))
   const table = path.join(out, 'author.tbl')
   fs.writeFileSync(table, source)
-  const result = spawnSync(path.join(selectedTarget(), 'release/crabpad-native.exe'), ['--audit-css', table], {
+  const result = spawnSync(path.join(selectedTarget(), 'release/crabkit-native.exe'), ['--audit-css', table], {
     cwd: root, encoding: 'utf8', timeout: 120000,
   })
   assert.ifError(result.error)

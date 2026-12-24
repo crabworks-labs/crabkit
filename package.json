@@ -1,10 +1,10 @@
 {
-  "name": "crabpad-sdk",
+  "name": "@crabworks-labs/crabkit",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "bin": {
-    "crabpad-sdk": "./cli/crabpad-sdk.cjs"
+    "crabkit": "./cli/crabkit.cjs"
   },
   "scripts": {
     "build": "node cli/build-sdk.cjs --sdk",

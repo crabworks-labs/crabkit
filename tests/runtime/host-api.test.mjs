@@ -59,14 +59,14 @@ test('host API resolves clipboard and store requests and rejects errors or inval
   const pSave = host.dialog.saveFile({ title: 'Export', defaultName: 'out.md', extensions: ['md'] })
   const pFolder = host.dialog.openFolder({ title: 'Workspace' })
   const pMsg = host.dialog.message({ title: 'Confirm', message: 'Proceed?', kind: 'warning', buttons: 'yesNo' })
-  const pUrl = host.shell.openExternal('https://crabpad.dev/docs')
+  const pUrl = host.shell.openExternal('https://crabkit.dev/docs')
   const pInfo = host.app.getInfo()
 
   assert.deepEqual(queued.slice(4), [
     { id: 5, method: 'dialog.saveFile', params: { title: 'Export', defaultName: 'out.md', extensions: ['md'] } },
     { id: 6, method: 'dialog.openFolder', params: { title: 'Workspace' } },
     { id: 7, method: 'dialog.message', params: { title: 'Confirm', message: 'Proceed?', kind: 'warning', buttons: 'yesNo' } },
-    { id: 8, method: 'shell.openExternal', params: { url: 'https://crabpad.dev/docs' } },
+    { id: 8, method: 'shell.openExternal', params: { url: 'https://crabkit.dev/docs' } },
     { id: 9, method: 'app.info', params: {} },
   ])
 

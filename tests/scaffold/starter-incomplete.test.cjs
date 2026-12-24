@@ -8,7 +8,7 @@ const { testTempRoot } = require('../helpers/project-temp.cjs')
 const { NativeProject } = require('../../project/scaffold-project.cjs')
 
 const ROOT = require('../helpers/repository-root.cjs')
-const CLI = path.join(ROOT, 'cli/crabpad-sdk.cjs')
+const CLI = path.join(ROOT, 'cli/crabkit.cjs')
 
 // create-scaffold leaves INCOMPLETE.txt behind when generation fails; every entry point must
 // refuse such a root before doing any bundler, compiler or native work (no silent reuse).

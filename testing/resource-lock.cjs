@@ -90,8 +90,8 @@ function reclaimStaleLock(file) {
 }
 
 function lockDirectory() {
-  const temp = process.env.CRABPAD_TEST_TMP
-  if (!temp || !path.isAbsolute(temp)) throw new Error('CRABPAD_TEST_TMP must be an absolute path before acquiring a test resource lock')
+  const temp = process.env.CRABKIT_TEST_TMP
+  if (!temp || !path.isAbsolute(temp)) throw new Error('CRABKIT_TEST_TMP must be an absolute path before acquiring a test resource lock')
   const tempRoot = path.resolve(temp)
   const rootInfo = fs.lstatSync(tempRoot)
   if (rootInfo.isSymbolicLink() || !rootInfo.isDirectory()) throw new Error(`Test resource temp root is not an ordinary directory: ${tempRoot}`)

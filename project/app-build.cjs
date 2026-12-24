@@ -10,7 +10,7 @@ const { OUTPUT_TOKEN } = require('./app-config.cjs')
 const STYLE_TOOL = 'style-tables'
 
 // {outDir} is the table a tool must produce; {jsonOut} is the optional side report that tools such
-// as `crabpad-stylec --compile-ui` also emit. One token set keeps every declared table uniform.
+// as `crabkit-stylec --compile-ui` also emit. One token set keeps every declared table uniform.
 function styleOutputs(app, table, directory) {
   const name = table.label.replace(/[^A-Za-z0-9._-]+/g, '-')
   const primary = path.join(directory, `${name}.${table.output === 'json' ? 'json' : 'tbl'}`)
@@ -20,7 +20,7 @@ function styleOutputs(app, table, directory) {
 function styleCommand(app, table, outputs) {
   const expand = value => value === OUTPUT_TOKEN ? outputs.primary : value === '{jsonOut}' ? outputs.json : value
   const args = table.args.map(expand)
-  if (table.tool === 'stylec') return { file: path.join(app.sdk.native, 'crabpad-stylec.exe'), args }
+  if (table.tool === 'stylec') return { file: path.join(app.sdk.native, 'crabkit-stylec.exe'), args }
   if (table.tool === 'node') {
     if (!table.command) throw new Error(`rust.styleTables "${table.label}" uses tool node without a command script`)
     return { file: process.execPath, args: [path.join(app.root, table.command), ...args] }
@@ -78,7 +78,7 @@ function packageFlags(crates) {
 // One Cargo invocation builds the shipped binary and the gate tools together: they share the
 // dependency graph, and a second invocation would pay for it again inside the release deadline.
 async function buildApplicationBinaries(app, runner) {
-  if (!app.rust.binaries.length) throw new Error('crabpad.config.cjs rust.binaries is empty; an application release needs at least one shipped binary')
+  if (!app.rust.binaries.length) throw new Error('crabkit.config.cjs rust.binaries is empty; an application release needs at least one shipped binary')
   const crates = [...app.rust.binaries, ...app.rust.tools]
   await runner.run(`2 Rust release binaries (${crates.length})`, 'cargo',
     ['build', '--offline', '--locked', '--release', ...packageFlags(crates)])

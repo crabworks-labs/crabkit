@@ -2,7 +2,7 @@
 // Application packaging: one built front-end generation becomes the runnable package directory and
 // the ZIP archive under the selected target.
 //
-// The SDK owns the mechanism and `crabpad.config.cjs` owns everything product-specific, so nothing
+// The SDK owns the mechanism and `crabkit.config.cjs` owns everything product-specific, so nothing
 // here names a crate, an asset tree or a license file. Every failure closes the run: a tree is
 // staged, marked, sealed and only then promoted over the previous output, because a half-written
 // package directory looks exactly like a finished one to the next reader.
@@ -328,8 +328,8 @@ async function packageApplication(app, io = {}) {
     // while sealing must not leave something a later step would accept as complete.
     fs.rmSync(marker)
     assertPlainTree(staged)
-    const native = path.join(app.sdk.native, 'crabpad-native.exe')
-    if (!entry(native)?.isFile()) throw new Error(`SDK manifest sealer is missing: ${native}. Build the SDK first (npm run build in crabpad-sdk).`)
+    const native = path.join(app.sdk.native, 'crabkit-native.exe')
+    if (!entry(native)?.isFile()) throw new Error(`SDK manifest sealer is missing: ${native}. Build the SDK first (npm run build in crabkit).`)
     const stamp = now()
     await run(native, ['--write-manifest', staged, '--build-id', build.buildId, '--generated-at', stamp], { cwd: app.root })
     const manifestFile = path.join(staged, MANIFEST)

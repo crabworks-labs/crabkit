@@ -39,7 +39,7 @@ function inspectRemovableEntries(root, env, target, keep) {
   // drop the link, following it would delete the referenced tree); its ancestors are the user's
   // filesystem and are not re-validated.
   if (!ordinary(target).isDirectory()) throw new Error(`构建目录不是目录：${target}`)
-  for (const key of ['CRABPAD_WEBREF_BROWSER_RESULTS', 'CRABPAD_LAYOUT_BROWSER_RESULTS']) {
+  for (const key of ['CRABKIT_WEBREF_BROWSER_RESULTS', 'CRABKIT_LAYOUT_BROWSER_RESULTS']) {
     if (!env[key]) continue
     const file = path.resolve(root, env[key])
     if (inside(target, file) && fs.existsSync(file)) throw new Error(`采集输入不可清理：${key}=${file}`)
@@ -55,7 +55,7 @@ function inspectRemovableEntries(root, env, target, keep) {
 // Everything else under the target (bundles, tmp, verify, isolated test targets) is removed.
 const KEEP_SDK = Object.freeze(['release', 'tools-tests', '.rustc_info.json', 'cachedir.tag'])
 // A fresh application build likewise preserves Cargo's incremental release cache so editing
-// CrabPad UI or business Rust does not force a cold 200-crate recompile; stale top-level release
+// CrabKit UI or business Rust does not force a cold 200-crate recompile; stale top-level release
 // deliverables (zip/exe/SHA256SUMS.txt) and all non-cache directories (bundles, verify, dist-app,
 // installer, tmp) are removed before building.
 const KEEP_APP = Object.freeze(['release', '.rustc_info.json', 'cachedir.tag'])

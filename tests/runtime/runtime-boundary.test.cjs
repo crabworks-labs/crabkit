@@ -11,10 +11,10 @@ const esbuild = require(path.join(__dirname, '../../node_modules/esbuild'))
 
 const root = path.resolve(__dirname, '../..')
 const compileTarget = cargoTestTarget('runtime', process.env)
-const manifest = path.join(root, 'crates/crabpad-runtime/Cargo.toml')
+const manifest = path.join(root, 'crates/crabkit-runtime/Cargo.toml')
 
 function requireRuntime() {
-  assert.ok(fs.existsSync(manifest), 'independent crabpad-runtime crate is required')
+  assert.ok(fs.existsSync(manifest), 'independent crabkit-runtime crate is required')
 }
 
 test('runtime dependency graph cannot reach product editor or meeting services', () => {
@@ -26,7 +26,7 @@ test('runtime dependency graph cannot reach product editor or meeting services',
   assert.ifError(result.error)
   assert.equal(result.status, 0, result.stderr)
   const data = JSON.parse(result.stdout)
-  const runtime = data.packages.find(package => package.name === 'crabpad-runtime')
+  const runtime = data.packages.find(package => package.name === 'crabkit-runtime')
   assert.ok(runtime, 'runtime must be a real workspace package')
   const packages = new Map(data.packages.map(package => [package.id, package]))
   const nodes = new Map(data.resolve.nodes.map(node => [node.id, node]))
@@ -41,16 +41,16 @@ test('runtime dependency graph cannot reach product editor or meeting services',
     }
   }
   const names = [...seen].map(id => packages.get(id).name)
-  for (const product of ['crabpad', 'ropey', 'imara-diff', 'similar', 'fancy-regex']) {
+  for (const product of ['crabkit', 'ropey', 'imara-diff', 'similar', 'fancy-regex']) {
     assert.equal(names.includes(product), false, `runtime must not depend on product-only ${product}`)
   }
 })
 
 test('standalone component tree isolates styles and image resources', t => {
   requireRuntime()
-  assert.ok(fs.existsSync(path.join(root, 'crates/crabpad-runtime/tests/component-tree.rs')), 'independent component tree integration contract is required')
+  assert.ok(fs.existsSync(path.join(root, 'crates/crabkit-runtime/tests/component-tree.rs')), 'independent component tree integration contract is required')
   const run = spawnSync('cargo', [
-    'test', '--offline', '--locked', '--release', '-p', 'crabpad-runtime', '--test', 'component-tree', '--', '--nocapture',
+    'test', '--offline', '--locked', '--release', '-p', 'crabkit-runtime', '--test', 'component-tree', '--', '--nocapture',
   ], { cwd: root, encoding: 'utf8', timeout: 600000,
     env: { ...process.env, CARGO_TARGET_DIR: compileTarget, TEMP: testTempRoot(root), TMP: testTempRoot(root) } })
   t.diagnostic(`${run.stdout || ''}${run.stderr || ''}`)
@@ -61,9 +61,9 @@ test('standalone component tree isolates styles and image resources', t => {
 
 test('standalone renderer draws through the shared GPU pipeline without product roots', t => {
   requireRuntime()
-  assert.ok(fs.existsSync(path.join(root, 'crates/crabpad-runtime/src/render/mod.rs')), 'shared renderer implementation must belong to runtime')
+  assert.ok(fs.existsSync(path.join(root, 'crates/crabkit-runtime/src/render/mod.rs')), 'shared renderer implementation must belong to runtime')
   const out = fs.mkdtempSync(path.join(testTempRoot(root), 'runtime-render-'))
-  const cargoArgs = ['test', '--offline', '--locked', '--release', '-p', 'crabpad-runtime', '--test', 'render-pipeline']
+  const cargoArgs = ['test', '--offline', '--locked', '--release', '-p', 'crabkit-runtime', '--test', 'render-pipeline']
   const options = { cwd: root, encoding: 'utf8', timeout: 600000,
     env: { ...process.env, CARGO_TARGET_DIR: compileTarget, TEMP: testTempRoot(root), TMP: testTempRoot(root) } }
   const compile = spawnSync('cargo', [...cargoArgs, '--no-run'], options)
@@ -98,7 +98,7 @@ test('standalone QuickJS host mounts real Vue without product globals and isolat
   const exe = path.join(compileTarget, 'release/examples', process.platform === 'win32' ? 'runtime-isolation.exe' : 'runtime-isolation')
   const env = { ...process.env, CARGO_TARGET_DIR: compileTarget, TEMP: tmp, TMP: tmp }
   const compiled = spawnSync('cargo', [
-    'build', '--offline', '--locked', '--release', '-p', 'crabpad-runtime', '--example', 'runtime-isolation',
+    'build', '--offline', '--locked', '--release', '-p', 'crabkit-runtime', '--example', 'runtime-isolation',
   ], { cwd: root, encoding: 'utf8', timeout: 120000, env })
   fs.writeFileSync(path.join(out, 'compile.log'), `${compiled.stdout || ''}${compiled.stderr || ''}`)
   assert.ifError(compiled.error)

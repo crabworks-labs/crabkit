@@ -24,7 +24,7 @@ test('GPU resource lock serializes independent test worker processes', async t =
   ].join('\n')
   const run = label => new Promise((resolve, reject) => {
     const child = spawn(process.execPath, ['-e', script, LOCK, log, label], {
-      env: { ...process.env, CRABPAD_TEST_TMP: directory }, windowsHide: true,
+      env: { ...process.env, CRABKIT_TEST_TMP: directory }, windowsHide: true,
       stdio: ['ignore', 'pipe', 'pipe'],
     })
     let output = ''
@@ -60,7 +60,7 @@ test('GPU resource lock removes a stale partial lock left by a terminated worker
     "withResourceLockSync('gpu', () => process.stdout.write('acquired\\n'))",
   ].join('\n')
   const child = spawnSync(process.execPath, ['-e', script, LOCK], {
-    env: { ...process.env, CRABPAD_TEST_TMP: directory }, encoding: 'utf8', windowsHide: true,
+    env: { ...process.env, CRABKIT_TEST_TMP: directory }, encoding: 'utf8', windowsHide: true,
   })
   assert.ifError(child.error)
   assert.equal(child.status, 0, child.stderr)
@@ -82,7 +82,7 @@ test('GPU resource lock fails closed when interrupted recovery left a marker', a
     "withResourceLockSync('gpu', () => process.stdout.write('acquired\\n'), { timeoutMs: 350 })",
   ].join('\n')
   const child = spawnSync(process.execPath, ['-e', script, LOCK], {
-    env: { ...process.env, CRABPAD_TEST_TMP: directory }, encoding: 'utf8', windowsHide: true,
+    env: { ...process.env, CRABKIT_TEST_TMP: directory }, encoding: 'utf8', windowsHide: true,
   })
   assert.ifError(child.error)
   assert.notEqual(child.status, 0, 'a second recovery must not enter while the guard exists')

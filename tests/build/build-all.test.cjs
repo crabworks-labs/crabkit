@@ -8,7 +8,7 @@ const { testTempRoot } = require('../../tests/helpers/project-temp.cjs')
 const { parseArgs, validateOptions, resolveBuildPolicy, loadBuildPolicy, loadSdkBuildPolicy, MAX_RUN_MS, DEFAULT_MIN_FREE_MEMORY_MB } = require('../../build/build-policy.cjs')
 const {
   prepareEnvironment, runWorkspaceTests, clearTarget, assertGeneratedTableMatches, runSdkBuild, testCommands, TEST_STAGES,
-} = require('../../crabpad-build.cjs')
+} = require('../../crabkit-build.cjs')
 const { resolveSdkBuildPaths } = require('../../build/build-paths.cjs')
 const { INPUTS: SDK_INPUTS } = require('../../sdk-artifact.cjs')
 const testState = require('../../build/sdk-test-state.cjs')
@@ -44,13 +44,13 @@ test('build-all rejects contradictory package options and enforces the run budge
 
 test('application project config selects the entry and bounded release policy through loadBuildPolicy', t => {
   // The SDK repository owns no application config: a throwaway project carries the minimal
-  // crabpad.config.cjs accepted by loadProjectConfig.
+  // crabkit.config.cjs accepted by loadProjectConfig.
   const scratch = fs.mkdtempSync(path.join(testTempRoot(ROOT), 'build-policy-'))
   t.after(() => fs.rmSync(scratch, { recursive: true, force: true }))
   const entryFile = path.join(scratch, 'src', 'main.ts')
   fs.mkdirSync(path.dirname(entryFile), { recursive: true })
   fs.writeFileSync(entryFile, 'export default {}\n')
-  fs.writeFileSync(path.join(scratch, 'crabpad.config.cjs'), [
+  fs.writeFileSync(path.join(scratch, 'crabkit.config.cjs'), [
     'module.exports = {',
     "  entry: 'src/main.ts',",
     "  app: { identifier: 'com.example.fixture', name: 'Fixture', version: '0.0.1' },",
@@ -103,23 +103,23 @@ test('SDK workspace tests run with the policy thread count and require the curre
   const env = prepareEnvironment({ target: path.join(ROOT, 'target') }, policy)
   assert.equal(env.CARGO_BUILD_JOBS, String(policy.cargoJobs))
   assert.equal(env.RUST_TEST_THREADS, String(policy.rustTestThreads))
-  assert.equal(env.CRABPAD_TEST_WORKERS, String(policy.nodeTestWorkers))
+  assert.equal(env.CRABKIT_TEST_WORKERS, String(policy.nodeTestWorkers))
   assert.notEqual(policy.rustTestThreads, 1, 'Rust tests must not be forced to one thread')
   const legacy = prepareEnvironment({ target: path.join(ROOT, 'target') }, { minFreeMemoryMb: policy.minFreeMemoryMb })
   assert.equal(legacy.CARGO_BUILD_JOBS, '2', 'callers without a policy keep the historical two jobs')
   assert.match(env.RUSTFLAGS, /(?:^|\s)--deny\s+warnings(?:\s|$)/, 'formal Rust builds must reject compiler warnings')
   assert.deepEqual(env.CARGO_ENCODED_RUSTFLAGS.split('\x1f').slice(-2), ['--deny', 'warnings'])
-  assert.equal(env.CRABPAD_MIN_FREE_MEMORY_MB, String(policy.minFreeMemoryMb))
+  assert.equal(env.CRABKIT_MIN_FREE_MEMORY_MB, String(policy.minFreeMemoryMb))
   assert.equal(env.TEMP, path.join(ROOT, 'target', 'tmp'))
   assert.equal(env.TMP, env.TEMP)
-  assert.equal(env.CRABPAD_TEST_TMP, env.TEMP)
+  assert.equal(env.CRABKIT_TEST_TMP, env.TEMP)
 
   const target = fs.mkdtempSync(path.join(testTempRoot(ROOT), 'workspace-hmr-'))
   const executable = path.join(target, 'release', 'deps', 'starter_hmr-current.exe')
   fs.mkdirSync(path.dirname(executable), { recursive: true })
   fs.writeFileSync(executable, 'fixture')
   const calls = []
-  const art = { reason: 'compiler-artifact', manifest_path: path.join(ROOT, 'crates/crabpad-runtime/Cargo.toml'),
+  const art = { reason: 'compiler-artifact', manifest_path: path.join(ROOT, 'crates/crabkit-runtime/Cargo.toml'),
     target: { name: 'starter-hmr', kind: ['test'] }, profile: { test: true }, executable }
   const runner = { async run(name, file, args, io) {
     calls.push([name, file, args, io])
@@ -136,7 +136,7 @@ test('SDK workspace tests run with the policy thread count and require the curre
     { binaries: 1, passed: 5, failed: 0, ignored: 1 }, 'the libtest summary lines become the receipt counts')
   const rustTests = calls.find(([name]) => name === TEST_STAGES['rust-workspace-tests'])
   assert.ok(rustTests, 'the all-target SDK Rust test step must run')
-  assert.ok(rustTests[2].includes('crabpad-runtime') && rustTests[2].includes('crabpad-stylec') && rustTests[2].includes('crabpad-assets'))
+  assert.ok(rustTests[2].includes('crabkit-runtime') && rustTests[2].includes('crabkit-stylec') && rustTests[2].includes('crabkit-assets'))
   assert.equal(rustTests[2].includes('--workspace'), false, 'SDK Rust tests must target only SDK crates, decoupled from product crates')
   assert.ok(rustTests[2].includes('--all-targets'))
   assert.ok(rustTests[2].includes(`--test-threads=${policy.rustTestThreads}`), 'the receipt command carries the policy thread count')
@@ -181,9 +181,9 @@ test('formal Rust flags reject inherited lint caps and forced warnings', () => {
     assert.throws(() => prepareEnvironment(paths, { sourceEnvironment }), /Rust lint flags cannot include/)
   }
   const strict = prepareEnvironment(paths, {
-    sourceEnvironment: { RUSTFLAGS: '--cfg crabpad_test', CARGO_ENCODED_RUSTFLAGS: '--cfg\x1fcrabpad_test' },
+    sourceEnvironment: { RUSTFLAGS: '--cfg crabkit_test', CARGO_ENCODED_RUSTFLAGS: '--cfg\x1fcrabkit_test' },
   })
-  assert.equal(strict.CARGO_ENCODED_RUSTFLAGS, '--cfg\x1fcrabpad_test\x1f--deny\x1fwarnings')
+  assert.equal(strict.CARGO_ENCODED_RUSTFLAGS, '--cfg\x1fcrabkit_test\x1f--deny\x1fwarnings')
 })
 
 test('build cleanup follows a linked target ancestor when the target is new (nothing to clean)', async t => {
@@ -215,7 +215,7 @@ test('application cleanup keeps Cargo incremental cache while removing non-cache
   fs.writeFileSync(path.join(target, '.rustc_info.json'), '{}')
   fs.writeFileSync(path.join(target, 'bundles', 'stale.cjs'), 'stale')
   fs.writeFileSync(path.join(target, 'release', 'demo-app-v0.1.0.zip'), 'stale-zip')
-  fs.writeFileSync(path.join(target, 'release', 'crabpad.exe'), 'cached-bin')
+  fs.writeFileSync(path.join(target, 'release', 'crabkit.exe'), 'cached-bin')
   t.after(() => fs.rmSync(scratch, { recursive: true, force: true }))
 
   const calls = []
@@ -231,7 +231,7 @@ test('application cleanup keeps Cargo incremental cache while removing non-cache
   assert.deepEqual(calls, ['0a Clean previous build outputs'])
   assert.equal(fs.existsSync(path.join(target, 'bundles')), false)
   assert.equal(fs.existsSync(path.join(target, 'release', 'demo-app-v0.1.0.zip')), false)
-  assert.equal(fs.readFileSync(path.join(target, 'release', 'crabpad.exe'), 'utf8'), 'cached-bin')
+  assert.equal(fs.readFileSync(path.join(target, 'release', 'crabkit.exe'), 'utf8'), 'cached-bin')
   assert.equal(fs.readFileSync(path.join(target, '.rustc_info.json'), 'utf8'), '{}')
 })
 
@@ -293,17 +293,17 @@ test('SDK build records test state once and skips test stages only behind a matc
       calls.push(name)
       if (name === '2 Rust release SDK crates') {
         fs.mkdirSync(path.join(paths.target, 'release'), { recursive: true })
-        for (const exe of ['crabpad-native.exe', 'crabpad-stylec.exe']) fs.writeFileSync(path.join(paths.target, 'release', exe), exe)
+        for (const exe of ['crabkit-native.exe', 'crabkit-stylec.exe']) fs.writeFileSync(path.join(paths.target, 'release', exe), exe)
       } else if (name === TEST_STAGES['rust-workspace-tests']) {
         assert.deepEqual([file, ...args], testCommands(threads)['rust-workspace-tests'], '收据必须钉住实际运行的完整 Rust 测试命令')
         io.onStdoutLine('test result: ok. 3 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s')
         const executable = path.join(paths.target, 'release', 'deps', 'starter_hmr-fixture.exe')
         fs.mkdirSync(path.dirname(executable), { recursive: true })
         fs.writeFileSync(executable, 'fixture')
-        io.onStdoutLine(JSON.stringify({ reason: 'compiler-artifact', manifest_path: path.join(root, 'crates/crabpad-runtime/Cargo.toml'),
+        io.onStdoutLine(JSON.stringify({ reason: 'compiler-artifact', manifest_path: path.join(root, 'crates/crabkit-runtime/Cargo.toml'),
           target: { name: 'starter-hmr', kind: ['test'] }, profile: { test: true }, executable }))
       } else if (name === TEST_STAGES['sdk-node-tests']) {
-        const journal = io.env.CRABPAD_NODE_TEST_JOURNAL
+        const journal = io.env.CRABKIT_NODE_TEST_JOURNAL
         fs.mkdirSync(path.dirname(journal), { recursive: true })
         fs.writeFileSync(journal, [
           { kind: 'file-end', file: 'a.test.cjs', status: 'PASS' },
@@ -311,14 +311,14 @@ test('SDK build records test state once and skips test stages only behind a matc
         ].map(record => JSON.stringify(record)).join('\n') + '\n')
       } else if (name === '6 Export verified starter') {
         fs.mkdirSync(path.join(args[1], 'starter', 'native'), { recursive: true })
-        fs.writeFileSync(path.join(args[1], 'starter', 'native', 'crabpad-native.exe'), 'native')
-        fs.writeFileSync(path.join(args[1], 'starter', 'native', 'crabpad-stylec.exe'), 'stylec')
+        fs.writeFileSync(path.join(args[1], 'starter', 'native', 'crabkit-native.exe'), 'native')
+        fs.writeFileSync(path.join(args[1], 'starter', 'native', 'crabkit-stylec.exe'), 'stylec')
         fs.writeFileSync(path.join(args[1], 'README.md'), 'candidate\n')
       }
     },
   })
   const stateFile = testState.stateFile(root)
-  const artifact = path.join(root, '.artifacts', 'crabpad-sdk')
+  const artifact = path.join(root, '.artifacts', 'crabkit')
   const testStages = calls => calls.filter(name => name === TEST_STAGES['rust-workspace-tests'] || name === TEST_STAGES['sdk-node-tests'])
   const both = [TEST_STAGES['rust-workspace-tests'], TEST_STAGES['sdk-node-tests']]
   const covers = () => testState.covers(testState.load(root),

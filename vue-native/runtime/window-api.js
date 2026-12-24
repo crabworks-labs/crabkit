@@ -1,5 +1,5 @@
-// Cross-platform desktop window API for CrabPad Native Vue SDK.
-// Exposed as `globalThis.crabpad.window` and importable via `crabpad-sdk/window`.
+// Cross-platform desktop window API for CrabKit Native Vue SDK.
+// Exposed as `globalThis.crabkit.window` and importable via `crabkit/window`.
 //
 // Commands are queued and flushed through the root node's `__windowCommands`
 // private prop on the next `VLINE.take()` boundary, keeping the existing
@@ -207,9 +207,9 @@ export function createWindowApi({ enqueue, onError }) {
   return { api, applyState, handleWindowEvent, dispose }
 }
 
-/** Module helper so components can `import { useWindow } from 'crabpad-sdk/window'`. */
+/** Module helper so components can `import { useWindow } from 'crabkit/window'`. */
 export function useWindow() {
-  const win = globalThis.crabpad?.window
-  if (!win) throw new Error('crabpad.window is only available inside the CrabPad native runtime')
+  const win = globalThis.crabkit?.window
+  if (!win) throw new Error('crabkit.window is only available inside the CrabKit native runtime')
   return win
 }

@@ -38,7 +38,7 @@ test('styleOutputs sanitizes labels and styleCommand expands {outDir}/{jsonOut}'
     primary: path.join(directory, 'Author-Styles-v2.tbl'), json: `${path.join(directory, 'Author-Styles-v2')}.json`,
   })
   assert.deepEqual(styleCommand(app, author, authorOutputs), {
-    file: path.join(app.sdk.native, 'crabpad-stylec.exe'),
+    file: path.join(app.sdk.native, 'crabkit-stylec.exe'),
     args: ['--compile-ui', 'ui/src', '--out', authorOutputs.primary, '--json', authorOutputs.json],
   })
 
@@ -78,7 +78,7 @@ test('checkStyleTables runs the declared generator, compares bytes and reports t
       styleTables: [{ label: 'author', checkedIn: 'ui/author.tbl', tool: 'stylec', args: ['--out', '{outDir}', '--json', '{jsonOut}'] }],
     },
   })
-  write(path.join(app.sdk.native, 'crabpad-stylec.exe'), 'MIT fixture')
+  write(path.join(app.sdk.native, 'crabkit-stylec.exe'), 'MIT fixture')
   write(path.join(root, 'ui', 'author.tbl'), 'author-table-bytes')
   const logs = []
   const runner = {
@@ -92,7 +92,7 @@ test('checkStyleTables runs the declared generator, compares bytes and reports t
   const results = await checkStyleTables(app, { runner, log: line => logs.push(line) })
   assert.equal(runner.calls.length, 1)
   assert.equal(runner.calls[0].name, 'style-tables author')
-  assert.equal(runner.calls[0].file, path.join(app.sdk.native, 'crabpad-stylec.exe'))
+  assert.equal(runner.calls[0].file, path.join(app.sdk.native, 'crabkit-stylec.exe'))
   assert.equal(runner.calls[0].args[0], '--out')
   assert.deepEqual(results, [{ label: 'author', checkedIn: path.join(root, 'ui', 'author.tbl'), bytes: 18 }])
   assert.deepEqual(logs, ['style-tables: author matches ui/author.tbl'])
@@ -108,16 +108,16 @@ test('checkStyleTables fails on a stale table, a missing output, a missing tool 
   // stale table
   {
     const { app, root } = loadApplicationFixture(t, config)
-    write(path.join(app.sdk.native, 'crabpad-stylec.exe'), 'MIT fixture')
+    write(path.join(app.sdk.native, 'crabkit-stylec.exe'), 'MIT fixture')
     write(path.join(root, 'ui', 'author.tbl'), 'checked-in-bytes')
     const runner = { async run(name, file, args) { fs.writeFileSync(args[1], 'fresh-but-different') } }
     await assert.rejects(checkStyleTables(app, { runner }),
-      /Style table "author" differs from the checked-in copy: .*Regenerate it with crabpad-stylec\.exe --out /)
+      /Style table "author" differs from the checked-in copy: .*Regenerate it with crabkit-stylec\.exe --out /)
   }
   // generator exits zero without writing its output
   {
     const { app, root } = loadApplicationFixture(t, config)
-    write(path.join(app.sdk.native, 'crabpad-stylec.exe'), 'MIT fixture')
+    write(path.join(app.sdk.native, 'crabkit-stylec.exe'), 'MIT fixture')
     write(path.join(root, 'ui', 'author.tbl'), 'checked-in-bytes')
     await assert.rejects(checkStyleTables(app, { runner: { async run() {} } }),
       /Style table "author" produced no output: /)
@@ -126,12 +126,12 @@ test('checkStyleTables fails on a stale table, a missing output, a missing tool 
   {
     const { app } = loadApplicationFixture(t, config)
     await assert.rejects(checkStyleTables(app, { runner: { async run() {} } }),
-      /Style table tool is missing for "author": .*crabpad-stylec\.exe/)
+      /Style table tool is missing for "author": .*crabkit-stylec\.exe/)
   }
   // generator fails: the runner error is not swallowed
   {
     const { app, root } = loadApplicationFixture(t, config)
-    write(path.join(app.sdk.native, 'crabpad-stylec.exe'), 'MIT fixture')
+    write(path.join(app.sdk.native, 'crabkit-stylec.exe'), 'MIT fixture')
     write(path.join(root, 'ui', 'author.tbl'), 'checked-in-bytes')
     await assert.rejects(checkStyleTables(app, { runner: { async run() { throw new Error('generator exit 2') } } }),
       /generator exit 2/)

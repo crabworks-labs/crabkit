@@ -5,8 +5,8 @@
 （与 assets/icons/README.md 记录的 Fluent v2 图标族同一手法）。
 
 用法（在仓库根跑）：
-  python tools/generate/gen-icon.py --svg assets/crabpad-logo.svg \
-      --ico assets/crabpad.ico --png-dir assets/icons --png-prefix crabpad \
+  python tools/generate/gen-icon.py --svg assets/crabkit-logo.svg \
+      --ico assets/crabkit.ico --png-dir assets/icons --png-prefix crabkit \
       --sizes 16,32,48,64,128,256,512
 
 判据（全在写入 ICO 之前）：

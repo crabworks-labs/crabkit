@@ -36,7 +36,7 @@ function project(t) {
     run(mode) {
       const child = spawnSync(process.execPath, [path.join(root, 'native/cli.cjs'), mode], {
         cwd: parent, encoding: 'utf8', timeout: 30000, windowsHide: true,
-        env: Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(?:NODE_OPTIONS|CRABPAD_TEST_TIMEOUT_MS)$/i.test(key))),
+        env: Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(?:NODE_OPTIONS|CRABKIT_TEST_TIMEOUT_MS)$/i.test(key))),
       })
       assert.ifError(child.error)
       return { code: child.status, output: child.stdout + child.stderr }
@@ -75,5 +75,5 @@ test('SDK package refuses failing, skipped, and missing tests before creating a 
 test('the SDK runner discovers the SDK tests on its own, without a product checkout', () => {
   const { discoverSdkTests } = require('../../check/test.cjs')
   assert.ok(discoverSdkTests().includes('tests/scaffold/commands.test.cjs'))
-  assert.equal(discoverSdkTests().some(file => file.startsWith('ui/tests/') || file.includes('/tests/crabpad/')), false)
+  assert.equal(discoverSdkTests().some(file => file.startsWith('ui/tests/') || file.includes('/tests/crabkit/')), false)
 })

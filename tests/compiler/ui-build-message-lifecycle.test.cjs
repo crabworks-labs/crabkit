@@ -78,7 +78,7 @@ test('native message cleanup does not intercept provider, other environments or 
 test('real QuickJS host executes message deadlines and subtree cleanup from the same author fixture', async (t) => {
   const target = cargoTestTarget('runtime')
   const tmp = testTempRoot(root)
-  const env = { ...process.env, CARGO_TARGET_DIR: target, CRABPAD_TEST_TMP: tmp, TEMP: tmp, TMP: tmp }
+  const env = { ...process.env, CARGO_TARGET_DIR: target, CRABKIT_TEST_TMP: tmp, TEMP: tmp, TMP: tmp }
   fs.mkdirSync(tmp, { recursive: true })
   const out = fs.mkdtempSync(path.join(tmp, 'message-quickjs-'))
   const bundle = path.join(out, 'message.cjs')
@@ -93,13 +93,13 @@ test('real QuickJS host executes message deadlines and subtree cleanup from the 
     plugins: [naiveEsmPlugin, nativeVuePlugin], logLevel: 'silent',
   })
   assert.equal(Object.keys(built.metafile.inputs).some(file => file.includes('@vue/runtime-dom')), false)
-  const result = spawnSync('cargo', ['build', '--offline', '--locked', '--release', '-p', 'crabpad-runtime', '--example', 'message-lifecycle'], {
+  const result = spawnSync('cargo', ['build', '--offline', '--locked', '--release', '-p', 'crabkit-runtime', '--example', 'message-lifecycle'], {
     cwd: root, encoding: 'utf8', timeout: 600000, env,
   })
   fs.writeFileSync(path.join(out, 'compile.log'), `${result.stdout || ''}${result.stderr || ''}`)
   assert.ifError(result.error)
   assert.equal(result.status, 0, `${result.stdout || ''}${result.stderr || ''}`)
-  const oracle = spawnSync('cargo', ['test', '--offline', '--locked', '--release', '-p', 'crabpad-runtime', '--example', 'message-lifecycle', '--', '--nocapture'], {
+  const oracle = spawnSync('cargo', ['test', '--offline', '--locked', '--release', '-p', 'crabkit-runtime', '--example', 'message-lifecycle', '--', '--nocapture'], {
     cwd: root, encoding: 'utf8', timeout: 600000, env,
   })
   fs.writeFileSync(path.join(out, 'alpha-oracle.log'), `${oracle.stdout || ''}${oracle.stderr || ''}`)
@@ -116,8 +116,8 @@ test('real QuickJS host executes message deadlines and subtree cleanup from the 
   assert.match(oracle.stdout, /test result: ok\. \d+ passed; 0 failed;/)
   const exe = path.join(target, 'release/examples', process.platform === 'win32' ? 'message-lifecycle.exe' : 'message-lifecycle')
   // 在场 stylec 成品由 sdk:build 预编并落在所选 target/release（与源码身份绑定的 SDK 测试收据保证），不在用例里重编；缺件必须点名。
-  const compiler = path.join(selectedTarget(), 'release', process.platform === 'win32' ? 'crabpad-stylec.exe' : 'crabpad-stylec')
-  assert.ok(fs.existsSync(compiler) && fs.statSync(compiler).isFile(), `在场 crabpad-stylec 成品缺失：${compiler}（先跑 npm run sdk:build）`)
+  const compiler = path.join(selectedTarget(), 'release', process.platform === 'win32' ? 'crabkit-stylec.exe' : 'crabkit-stylec')
+  assert.ok(fs.existsSync(compiler) && fs.statSync(compiler).isFile(), `在场 crabkit-stylec 成品缺失：${compiler}（先跑 npm run sdk:build）`)
   const compilerStat = fs.statSync(compiler)
   fs.writeFileSync(path.join(out, 'stylec-product.txt'), `${compiler}\n${compilerStat.mtime.toISOString()} ${compilerStat.size} bytes\n`)
   const compiled = spawnSync(compiler, [path.join(root, 'tests/fixtures/message-lifecycle.css'), path.join(out, 'author.tbl')], {

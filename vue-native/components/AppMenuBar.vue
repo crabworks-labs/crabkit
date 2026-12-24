@@ -1,6 +1,6 @@
 <script setup>
 import { computed, h, onBeforeUnmount, onMounted, ref } from 'vue'
-import { AppButton, AppDropdown } from 'crabpad-ui'
+import { AppButton, AppDropdown } from 'crabkit-ui'
 
 const props = defineProps({
   menus: {

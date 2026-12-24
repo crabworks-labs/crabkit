@@ -11,7 +11,7 @@ const root = path.resolve(__dirname, '../..')
 function build(project, directory, name) {
   const result = spawnSync(process.execPath, [path.join(project, 'native/cli.cjs'), 'build'], {
     cwd: root, encoding: 'utf8', timeout: 120000,
-    env: { ...process.env, CRABPAD_NODE_MODULES: path.join(root, 'node_modules') },
+    env: { ...process.env, CRABKIT_NODE_MODULES: path.join(root, 'node_modules') },
   })
   fs.writeFileSync(path.join(directory, `${name}.log`), `${result.stdout || ''}${result.stderr || ''}`, { flag: 'wx' })
   assert.ifError(result.error)

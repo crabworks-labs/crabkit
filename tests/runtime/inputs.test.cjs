@@ -65,8 +65,8 @@ test('real NInput Vue author renders focus input editing through QuickJS native 
   const target = cargoTestTarget('runtime')
   const env = { ...process.env, CARGO_TARGET_DIR: target, TEMP: tmp, TMP: tmp }
   for (const [name, args] of [
-    ['stylec-build', ['build', '--offline', '--locked', '--release', '-p', 'crabpad-stylec']],
-    ['example-build', ['build', '--offline', '--locked', '--release', '-p', 'crabpad-runtime', '--example', 'inputs']],
+    ['stylec-build', ['build', '--offline', '--locked', '--release', '-p', 'crabkit-stylec']],
+    ['example-build', ['build', '--offline', '--locked', '--release', '-p', 'crabkit-runtime', '--example', 'inputs']],
   ]) {
     const build = spawnSync('cargo', args, { cwd: root, env, encoding: 'utf8', timeout: 600000 })
     fs.writeFileSync(path.join(out, name + '.log'), `${build.stdout || ''}${build.stderr || ''}`)
@@ -74,7 +74,7 @@ test('real NInput Vue author renders focus input editing through QuickJS native 
     assert.equal(build.status, 0, build.stderr || build.stdout)
   }
   const extension = process.platform === 'win32' ? '.exe' : ''
-  const compiler = path.join(target, 'release', 'crabpad-stylec' + extension)
+  const compiler = path.join(target, 'release', 'crabkit-stylec' + extension)
   const compiled = spawnSync(compiler, [path.join(out, 'author.css'), path.join(out, 'author.tbl')], { cwd: root, env, encoding: 'utf8', timeout: 30000 })
   fs.writeFileSync(path.join(out, 'stylec.log'), `${compiled.stdout || ''}${compiled.stderr || ''}`)
   assert.ifError(compiled.error)

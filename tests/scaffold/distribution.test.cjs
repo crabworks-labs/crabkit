@@ -10,21 +10,21 @@ const root = path.resolve(__dirname, '../..')
 function invoke(cwd, entry, ...args) {
   const result = spawnSync(process.execPath, [entry, ...args], {
     cwd, encoding: 'utf8', timeout: 180000, windowsHide: true,
-    env: { ...process.env, CRABPAD_NODE_MODULES: path.join(root, 'node_modules') },
+    env: { ...process.env, CRABKIT_NODE_MODULES: path.join(root, 'node_modules') },
   })
   return result
 }
 
 function checkCandidate(t, parent, directory, generation) {
   const unexpected = ['entry.js', 'author.css', 'dev.json'].filter(name => fs.existsSync(path.join(directory, name)))
-  const missing = ['distribution.manifest.json', 'run.cmd', 'README.md', 'CANDIDATE_ONLY.txt', 'crabpad-native.exe'].filter(name => !fs.existsSync(path.join(directory, name)))
+  const missing = ['distribution.manifest.json', 'run.cmd', 'README.md', 'CANDIDATE_ONLY.txt', 'crabkit-native.exe'].filter(name => !fs.existsSync(path.join(directory, name)))
   t.diagnostic(`Standalone package evidence=${parent}; unexpected=${JSON.stringify(unexpected)} missing=${JSON.stringify(missing)}`)
   assert.deepEqual({ unexpected, missing }, { unexpected: [], missing: [] }, 'package must contain only runtime resources and a complete distribution inventory')
   const manifest = JSON.parse(fs.readFileSync(path.join(directory, 'distribution.manifest.json'), 'utf8'))
   assert.equal(manifest.status, 'CANDIDATE_ONLY')
   assert.equal(manifest.runtimeVerified, false)
   assert.equal(manifest.licensesComplete, false)
-  for (const file of ['crabpad-native.exe', 'assets.manifest.json', 'run.cmd', 'README.md', 'CANDIDATE_ONLY.txt']) {
+  for (const file of ['crabkit-native.exe', 'assets.manifest.json', 'run.cmd', 'README.md', 'CANDIDATE_ONLY.txt']) {
     assert.ok(manifest.files.some(entry => entry.path === file), `distribution inventory must cover ${file}`)
   }
   for (const file of ['third-party/inventory.json', 'third-party/NOTICES.md']) {
@@ -40,12 +40,12 @@ function checkCandidate(t, parent, directory, generation) {
   assert.equal(licenses.buildId, generation)
   assert.ok(licenses.packages.some(pkg => pkg.ecosystem === 'npm' && pkg.name === '@vue/runtime-core'))
   assert.equal(licenses.packages.some(pkg => pkg.ecosystem === 'npm' && pkg.name === '@vue/runtime-dom'), false)
-  assert.ok(licenses.packages.some(pkg => pkg.ecosystem === 'cargo' && pkg.name === 'crabpad-runtime'))
+  assert.ok(licenses.packages.some(pkg => pkg.ecosystem === 'cargo' && pkg.name === 'crabkit-runtime'))
   assert.ok(licenses.packages.filter(pkg => pkg.ecosystem === 'cargo').every(pkg => !('manifest' in pkg) && !('directory' in pkg)))
   const { verifyStandaloneCandidate } = require('../../project/scaffold-package.cjs')
   const verified = verifyStandaloneCandidate(directory, generation)
   assert.equal(verified.status, 'CANDIDATE_ONLY')
-  const check = spawnSync(path.join(directory, 'crabpad-native.exe'), ['--root', directory, '--check'], {
+  const check = spawnSync(path.join(directory, 'crabkit-native.exe'), ['--root', directory, '--check'], {
     cwd: parent, encoding: 'utf8', timeout: 120000,
   })
   assert.ifError(check.error)
@@ -55,7 +55,7 @@ function checkCandidate(t, parent, directory, generation) {
 test('SDK E2E: export, init, test, build scoped components, reject bad edits and verify the candidate', t => {
   const parent = fs.mkdtempSync(path.join(testTempRoot(root), 'starter-e2e-'))
   const sdk = path.join(parent, 'local sdk')
-  const cli = path.join(sdk, 'cli/crabpad-sdk.cjs')
+  const cli = path.join(sdk, 'cli/crabkit.cjs')
   const project = path.join(parent, '独立 作者页')
   const kit = invoke(parent, path.join(root, 'cli/package-sdk.cjs'), sdk)
   assert.ifError(kit.error)
@@ -89,7 +89,7 @@ test('SDK E2E: export, init, test, build scoped components, reject bad edits and
   assert.ifError(tested.error)
   assert.equal(tested.status, 0, tested.stdout + tested.stderr)
   assert.match(tested.stdout, /# pass 2/)
-  const author = path.join(project, 'src/crabpad.vue')
+  const author = path.join(project, 'src/App.vue')
   fs.writeFileSync(author, `<script setup>import Child from './Child.vue'; import { ref } from 'vue'; const count=ref(0)</script>
 <template><main class="page"><h1>Independent source</h1><button @click="count++">Count: {{count}}</button><Child/></main></template>
 <style scoped>.page { padding: 24px; gap: 12px; display: flex; flex-direction: column; align-items: flex-start; } h1 { color:#f02040; font-size:24px; }</style>`)
@@ -105,7 +105,7 @@ test('SDK E2E: export, init, test, build scoped components, reject bad edits and
   assert.ok(new Set([...table.matchAll(/data-v-[a-z0-9]+/g)].map(match => match[0])).size >= 2, 'parent and child scopes must be distinct')
   const png = path.join(parent, 'author.png')
   const image = withResourceLockSync('gpu-renderer', () => spawnSync(
-    path.join(project, 'native/crabpad-native.exe'), ['--root', directory, '--shot', png],
+    path.join(project, 'native/crabkit-native.exe'), ['--root', directory, '--shot', png],
     { cwd: parent, encoding: 'utf8', timeout: 120000 },
   ))
   assert.ifError(image.error)

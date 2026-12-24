@@ -33,7 +33,7 @@ function fixture(t) {
 
 function prepared(t) {
   const f = fixture(t)
-  captureCargo({ packages: [f.pkg, { name: 'crabpad-runtime', version: '0.1.0', license: null,
+  captureCargo({ packages: [f.pkg, { name: 'crabkit-runtime', version: '0.1.0', license: null,
     manifest: f.manifest, licenseFiles: [] }], runtime: f.runtime, directory: f.cargoDirectory })
   f.componentBytes = Buffer.from('TEST-ONLY compiled component table\n')
   fs.writeFileSync(path.join(f.source, 'components.tbl'), f.componentBytes)
@@ -69,7 +69,7 @@ test('author distribution merges actual npm inputs with the runtime Cargo snapsh
   const inventory = writeDistribution({ ...f, javascript })
   assert.equal(inventory.status, 'INVENTORY_NOT_DISTRIBUTION_CLEARANCE')
   assert.equal(inventory.licensesComplete, false)
-  assert.deepEqual(inventory.missing.map(pkg => pkg.name), ['crabpad-runtime'])
+  assert.deepEqual(inventory.missing.map(pkg => pkg.name), ['crabkit-runtime'])
   assert.equal(inventory.schemaVersion, 1)
   assert.equal(inventory.packages.filter(pkg => pkg.ecosystem === 'npm').length, 1, 'only the packages the bundle actually consumed')
   assert.equal(inventory.packages.filter(pkg => pkg.ecosystem === 'cargo').length, 2)

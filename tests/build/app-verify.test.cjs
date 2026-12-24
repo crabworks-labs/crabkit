@@ -74,7 +74,7 @@ test('runVerifyGates writes per-gate logs and a PASS verdict when every gate suc
   assert.equal(typeof calls[0].options.onStdoutLine, 'function')
 
   const verdict = fs.readFileSync(result.verdictFile, 'utf8')
-  assert.match(verdict, /^# CrabPad verify verdict/m)
+  assert.match(verdict, /^# CrabKit verify verdict/m)
   assert.ok(verdict.includes(`application: ${app.root}`))
   assert.ok(verdict.includes('build: gen-1'))
   assert.ok(verdict.includes('elapsed_ms: 1234'))

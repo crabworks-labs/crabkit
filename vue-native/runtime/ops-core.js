@@ -17,7 +17,7 @@
 
 import { createDomOps, createPatchProp, dispatchDomEvent, handlerFns, formatError } from './renderer-ops.js'
 
-/** ops 流分隔符（与 crates/crabpad-runtime/src/vline/tree.rs 严格镜像）：\x1e 分 op，\x1f 分字段。
+/** ops 流分隔符（与 crates/crabkit-runtime/src/vline/tree.rs 严格镜像）：\x1e 分 op，\x1f 分字段。
  *  `SEP_OPS` 不外露——入口要拼帧一律走 shell.join()/shell.take()，只有私有 prop
  *  （`__inputValue`/`__selectedLabel` 那类）才需要按字段拼，故只导出 SEP_F。 */
 const SEP_OPS = '\x1e'

@@ -25,7 +25,7 @@ test('real Vue Fragment anchors do not allocate native grid cells across keyed u
   })
   assert.equal(Object.keys(built.metafile.inputs).some(name => /@vue[\\/]runtime-dom|editor-shim/.test(name)), false)
   const env = { ...process.env, CARGO_TARGET_DIR: target, TEMP: tmp, TMP: tmp }
-  const compiled = spawnSync('cargo', ['build', '--offline', '--locked', '--release', '-p', 'crabpad-runtime', '--example', 'fragment-layout'], {
+  const compiled = spawnSync('cargo', ['build', '--offline', '--locked', '--release', '-p', 'crabkit-runtime', '--example', 'fragment-layout'], {
     cwd: root, env, encoding: 'utf8', timeout: 180000,
   })
   fs.writeFileSync(path.join(out, 'build.log'), `${compiled.stdout || ''}${compiled.stderr || ''}`)

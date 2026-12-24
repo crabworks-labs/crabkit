@@ -148,7 +148,7 @@ async function publishRelease(app, io = {}) {
   const installer = app?.installer
   const skipInstaller = installer?.compile === false
   if (!skipInstaller && !installer) {
-    throw new Error('crabpad.config.cjs declares no installer section, so app.paths.installerFile cannot exist: '
+    throw new Error('crabkit.config.cjs declares no installer section, so app.paths.installerFile cannot exist: '
       + 'declare an installer section, or set installer.compile = false to publish the portable archive only')
   }
   const directory = absolutePath(paths.deliverables, 'app.paths.deliverables')

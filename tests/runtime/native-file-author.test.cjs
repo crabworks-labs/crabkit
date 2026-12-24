@@ -63,7 +63,7 @@ VLINE.selectionAfter=()=>String(document.getSelection())
 `, resolveDir: root },
     outfile: bundle, bundle: true, format: 'cjs', platform: 'neutral', target: 'es2020', minify: true, metafile: true,
     conditions: ['require', 'default'], mainFields: ['module', 'main'],
-    banner: { js: `/*! crabpad-build-id: ${generation} */` },
+    banner: { js: `/*! crabkit-build-id: ${generation} */` },
     define: { 'process.env.NODE_ENV': '"production"', __VUE_OPTIONS_API__: 'true', __VUE_PROD_DEVTOOLS__: 'false', __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: 'false' },
     alias: { vue: plugins.NATIVE_VUE, '@css-render/vue3-ssr': plugins.CSSR_NATIVE },
     nodePaths: [path.join(root, 'node_modules')], plugins: [plugins.nativeVuePlugin, plugins.naiveEsmPlugin, plugins.createVueSfcPlugin()], logLevel: 'silent',
@@ -112,24 +112,24 @@ VLINE.pickerProbe=()=>JSON.stringify(globalThis.__nativePickerProbe())
   fs.writeFileSync(path.join(directory, 'author.css'), style.contents, { flag: 'wx' })
   const target = cargoTestTarget('runtime')
   const env = { ...process.env, CARGO_TARGET_DIR: target, TEMP: testTempRoot(root), TMP: testTempRoot(root) }
-  const compile = spawnSync('cargo', ['build', '--offline', '--locked', '--release', '-p', 'crabpad-runtime', '--example', 'native-file-author', '-p', 'crabpad-stylec', '--bin', 'crabpad-stylec'], {
+  const compile = spawnSync('cargo', ['build', '--offline', '--locked', '--release', '-p', 'crabkit-runtime', '--example', 'native-file-author', '-p', 'crabkit-stylec', '--bin', 'crabkit-stylec'], {
     cwd: root, env, encoding: 'utf8', timeout: 600000,
   })
   fs.writeFileSync(path.join(directory, 'compile.log'), `${compile.stdout || ''}${compile.stderr || ''}`, { flag: 'wx' })
   assert.ifError(compile.error)
   assert.equal(compile.status, 0, compile.stderr || compile.stdout)
   const suffix = process.platform === 'win32' ? '.exe' : ''
-  const styles = spawnSync(path.join(target, `release/crabpad-stylec${suffix}`), [path.join(directory, 'author.css'), path.join(directory, 'author.tbl')], {
+  const styles = spawnSync(path.join(target, `release/crabkit-stylec${suffix}`), [path.join(directory, 'author.css'), path.join(directory, 'author.tbl')], {
     cwd: root, env, encoding: 'utf8', timeout: 120000,
   })
   assert.ifError(styles.error)
   assert.equal(styles.status, 0, styles.stderr || styles.stdout)
-  const lifecycleStyles = spawnSync(path.join(target, `release/crabpad-stylec${suffix}`), [path.join(directory, 'lifecycle.css'), path.join(directory, 'lifecycle.tbl')], {
+  const lifecycleStyles = spawnSync(path.join(target, `release/crabkit-stylec${suffix}`), [path.join(directory, 'lifecycle.css'), path.join(directory, 'lifecycle.tbl')], {
     cwd: root, env, encoding: 'utf8', timeout: 120000,
   })
   assert.ifError(lifecycleStyles.error)
   assert.equal(lifecycleStyles.status, 0, lifecycleStyles.stderr || lifecycleStyles.stdout)
-  const pickerStyles = spawnSync(path.join(target, `release/crabpad-stylec${suffix}`), [path.join(directory, 'picker.css'), path.join(directory, 'picker.tbl')], {
+  const pickerStyles = spawnSync(path.join(target, `release/crabkit-stylec${suffix}`), [path.join(directory, 'picker.css'), path.join(directory, 'picker.tbl')], {
     cwd: root, env, encoding: 'utf8', timeout: 120000,
   })
   assert.ifError(pickerStyles.error)
@@ -168,7 +168,7 @@ VLINE.pickerProbe=()=>JSON.stringify(globalThis.__nativePickerProbe())
   assert.ifError(run.error)
   assert.equal(run.status, 0, run.stderr || run.stdout)
   assert.match(run.stdout, /native-file-author: PASS QuickJS\/Vue\/scoped-CSS\/selection\/dragover\/drop\/two-reads\/snapshot\/unmount/)
-  const lifecycleRun = runGpuSync('cargo', ['test', '--offline', '--locked', '--release', '-p', 'crabpad-runtime', '--bin', 'crabpad-native',
+  const lifecycleRun = runGpuSync('cargo', ['test', '--offline', '--locked', '--release', '-p', 'crabkit-runtime', '--bin', 'crabkit-native',
     'file_drop_real_vue_lifecycle_reaches_gpu_and_releases_each_snapshot', '--', '--ignored', '--nocapture'], {
     cwd: root, env, encoding: 'utf8', timeout: 600000,
   })
@@ -181,7 +181,7 @@ VLINE.pickerProbe=()=>JSON.stringify(globalThis.__nativePickerProbe())
     assert.ok(fs.statSync(path.join(directory, `lifecycle-${dpi}-final.png`)).size > 1000)
   }
   assert.match(lifecycleRun.stdout, /file-drop-author: PASS QuickJS\/Vue\/host-batch\/snapshot\/release\/GPU\/unmount/)
-  const pickerRun = runGpuSync('cargo', ['test', '--offline', '--locked', '--release', '-p', 'crabpad-runtime', '--bin', 'crabpad-native',
+  const pickerRun = runGpuSync('cargo', ['test', '--offline', '--locked', '--release', '-p', 'crabkit-runtime', '--bin', 'crabkit-native',
     'file_picker_real_vue_author_reads_snapshots_and_returns_to_idle', '--', '--ignored', '--nocapture'], {
     cwd: root, env, encoding: 'utf8', timeout: 600000,
   })

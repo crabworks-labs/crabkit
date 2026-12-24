@@ -1,12 +1,12 @@
 # 组件作者脚手架
 
-在 `examples/scaffold/App.vue` 写一个纯 UI 页面，通过现有原生组件窗口预览，再用同一页面的截图行为场景验证点击回流。它复用 `crabpad-ui` 与 QuickJS 中的 Vue、V 线渲染，不启动任何业务应用服务。
+在 `examples/scaffold/App.vue` 写一个纯 UI 页面，通过现有原生组件窗口预览，再用同一页面的截图行为场景验证点击回流。它复用 `crabkit-ui` 与 QuickJS 中的 Vue、V 线渲染，不启动任何业务应用服务。
 
 **先看能力边界：** [组件库与渲染兼容说明](COMPATIBILITY.md) 区分无 Chrome 运行依赖、Naive UI 定向适配、阴影/过渡/消息的真实支持范围，以及当前预览与未来独立脚手架的差距。
 
 ## 源码 API
 
-页面通过构建提供的 `crabpad-ui` 别名导入：生成项目与应用工程的构建都把它指到 SDK 的原生组件出口 `vue-native/components/native/index.ts`。作者入口当前约定以下十项：
+页面通过构建提供的 `crabkit-ui` 别名导入：生成项目与应用工程的构建都把它指到 SDK 的原生组件出口 `vue-native/components/native/index.ts`。作者入口当前约定以下十项：
 
 ```ts
 import {
@@ -20,7 +20,7 @@ import {
   appDarkTheme,
   useAppMessage,
   useAppNotification,
-} from 'crabpad-ui'
+} from 'crabkit-ui'
 ```
 
 不要把 SDK 内部 `vue-native/components/native` barrel 里上表未列的导出或 `naive-ui` 深路径当作产品预览页作者入口。App* 与两个 useApp* 目前是原始 naive 组件/函数的重命名导出，props、插槽和运行时依赖仍来自 naive；这只是本仓库的源码 API，不是已发布的公共 SDK，也不承诺可独立分发或没有组件运行时依赖。`ScaffoldApp` 是宿主内部注册名，不属于公开导出。独立 starter 的构建别名目前指向其复制的 native barrel，范围更大，但未逐项验证的别名不等于已支持。
@@ -101,7 +101,7 @@ message.success('操作完成', { duration: 2000, closable: true })
 ```vue
 <!-- App.vue -->
 <script setup>
-import { AppConfigProvider, AppNotificationProvider } from 'crabpad-ui'
+import { AppConfigProvider, AppNotificationProvider } from 'crabkit-ui'
 import NotificationActions from './NotificationActions.vue'
 </script>
 <template>
@@ -117,7 +117,7 @@ import NotificationActions from './NotificationActions.vue'
 <!-- NotificationActions.vue -->
 <script setup>
 import { h } from 'vue'
-import { AppButton, useAppNotification } from 'crabpad-ui'
+import { AppButton, useAppNotification } from 'crabkit-ui'
 const notification = useAppNotification()
 const show = () => notification.success({
   title: '操作完成', description: '任务已完成', content: '结果可在当前页面查看',
@@ -136,7 +136,7 @@ const show = () => notification.success({
 
 ## 可迁移源码与纯模板组件
 
-构建入口（`project/scaffold-project.cjs` 的 `NativeProject`）按项目根解析依赖目录（`build.nodeModules` 可覆盖，缺省 `<root>/node_modules`），并从所选 SDK 的 `native/` 取用原生工具（`crabpad-native.exe` / `crabpad-stylec.exe`）。输出位于项目自己的 `<target>/build/<id>/`（`app.cjs` + `author.tbl` + `components.tbl` + `build-id.txt` + `native.config.json` + `fonts/` + `assets.manifest.json`），不是调用者的当前目录。
+构建入口（`project/scaffold-project.cjs` 的 `NativeProject`）按项目根解析依赖目录（`build.nodeModules` 可覆盖，缺省 `<root>/node_modules`），并从所选 SDK 的 `native/` 取用原生工具（`crabkit-native.exe` / `crabkit-stylec.exe`）。输出位于项目自己的 `<target>/build/<id>/`（`app.cjs` + `author.tbl` + `components.tbl` + `build-id.txt` + `native.config.json` + `fonts/` + `assets.manifest.json`），不是调用者的当前目录。
 
 不需要为了编译而给展示型组件补空 `<script>`：
 
@@ -157,7 +157,7 @@ const show = () => notification.success({
 SDK 自身的构建、测试与导出统一由 SDK CLI 驱动：
 
 ```sh
-npm run build          # 编译 crabpad-assets/runtime/stylec/audio → Rust 与 Node 测试 → 导出 .artifacts/crabpad-sdk
+npm run build          # 编译 crabkit-assets/runtime/stylec/audio → Rust 与 Node 测试 → 导出 .artifacts/crabkit
 npm run build -- --force
 npm test               # SDK Node 测试（tests/）
 ```
@@ -165,18 +165,18 @@ npm test               # SDK Node 测试（tests/）
 新项目用导出的 CLI 初始化：
 
 ```sh
-node .artifacts/crabpad-sdk/cli/crabpad-sdk.cjs init <应用目录> [--template blank|desktop-shell]
+node .artifacts/crabkit/cli/crabkit.cjs init <应用目录> [--template blank|desktop-shell]
 ```
 
-之后在生成项目里运行 `node native/cli.cjs dev|test|build|run|package|bundle`；它复用 `project/scaffold-project.cjs` 的 `NativeProject`，产物写入所选 `<target>/build/<id>/`。业务应用仓库（如 CrabPad）使用自己的 `crabpad.config.cjs` 与 SDK CLI 的 `build|test|verify|package|bundle|release` 模式，由 `project/app-*.cjs` 执行。
+之后在生成项目里运行 `node native/cli.cjs dev|test|build|run|package|bundle`；它复用 `project/scaffold-project.cjs` 的 `NativeProject`，产物写入所选 `<target>/build/<id>/`。业务应用仓库（如 CrabKit）使用自己的 `crabkit.config.cjs` 与 SDK CLI 的 `build|test|verify|package|bundle|release` 模式，由 `project/app-*.cjs` 执行。
 
-`build/` 提供 esbuild 插件、构建路径/策略、进程预算、资源拷贝与 SDK 测试状态等共享模块；前端编译由 `project/scaffold-project.cjs`（生成项目）或 `project/app-build.cjs`（业务应用）调用，不另设平行构建脚本。`crabpad-stylec` 从 UI 源生成 `.tbl`/`.json`；Naive 提取器生成 `native-naive.tbl`。样式表与已检入副本逐字节对账，**改完样式表必须重新生成并随构建重建**。正式验证前从 clean 重建全部产物，不得把旧表或旧截图当本轮结果。
+`build/` 提供 esbuild 插件、构建路径/策略、进程预算、资源拷贝与 SDK 测试状态等共享模块；前端编译由 `project/scaffold-project.cjs`（生成项目）或 `project/app-build.cjs`（业务应用）调用，不另设平行构建脚本。`crabkit-stylec` 从 UI 源生成 `.tbl`/`.json`；Naive 提取器生成 `native-naive.tbl`。样式表与已检入副本逐字节对账，**改完样式表必须重新生成并随构建重建**。正式验证前从 clean 重建全部产物，不得把旧表或旧截图当本轮结果。
 
 target 由 `CARGO_TARGET_DIR` 指定；相对值始终按项目根解析。测试临时文件放在所选 `<target>/tmp/`。清理入口是 `node build/clean-target.cjs [--root <dir>] [--all | --check-only | --fresh-app | --fresh-sdk | --all-sdk]`。
 
 ## 测试与预览
 
-SDK 用例位于 `tests/`（`tests/compiler`、`tests/runtime`、`tests/scaffold`、`tests/build`、`tests/package`、`tests/acceptance`），由 `npm test` 与 `npm run build` 统一运行。生成项目的 `node native/cli.cjs run` 启动由所选 SDK 导出的原生运行时；`crabpad-native.exe --check` 负责打包校验，`--shot <目录>` 离屏截图，`--dev-pipe` 提供开发管道。旧的产品内组件预览（`--vline-ui` / `--shot-ui` / `--layout-json`）、五档 bundle 与 `build/seal-bundles.cjs` 均已退役。
+SDK 用例位于 `tests/`（`tests/compiler`、`tests/runtime`、`tests/scaffold`、`tests/build`、`tests/package`、`tests/acceptance`），由 `npm test` 与 `npm run build` 统一运行。生成项目的 `node native/cli.cjs run` 启动由所选 SDK 导出的原生运行时；`crabkit-native.exe --check` 负责打包校验，`--shot <目录>` 离屏截图，`--dev-pipe` 提供开发管道。旧的产品内组件预览（`--vline-ui` / `--shot-ui` / `--layout-json`）、五档 bundle 与 `build/seal-bundles.cjs` 均已退役。
 
 本批 CSS 能力矩阵与 Browser Use 专项参照说明见 [CSS 支持范围](CSS-SUPPORT.md)；当前组件合同见 [兼容说明](COMPATIBILITY.md)。webref/layout 夹具仍被构建/封印测试使用，其浏览器结果导入检查器已退役（见 CSS-SUPPORT 的说明）。
 

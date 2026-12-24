@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { defineComponent, h, ref, onBeforeUnmount } from 'vue'
-import { AppButton, AppCard, AppSwitch, AppSelect, AppConfigProvider, AppMessageProvider, appDarkTheme, useAppMessage } from 'crabpad-ui'
+import { AppButton, AppCard, AppSwitch, AppSelect, AppConfigProvider, AppMessageProvider, appDarkTheme, useAppMessage } from 'crabkit-ui'
 
 const count = ref(0)
 const enabled = ref(false)

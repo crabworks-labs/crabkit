@@ -24,8 +24,8 @@ function fileEnd({ file, summary }, details) {
 }
 
 module.exports = async function * report(source) {
-  const journal = process.env.CRABPAD_NODE_TEST_JOURNAL
-  if (!journal || !path.isAbsolute(journal)) throw new Error('CRABPAD_NODE_TEST_JOURNAL must be an absolute path')
+  const journal = process.env.CRABKIT_NODE_TEST_JOURNAL
+  if (!journal || !path.isAbsolute(journal)) throw new Error('CRABKIT_NODE_TEST_JOURNAL must be an absolute path')
   const run = randomUUID()
   function checkpoint(kind, data) {
     fs.writeFileSync(fd, JSON.stringify({ version: 1, run, at: new Date().toISOString(), kind, ...data }) + '\n')

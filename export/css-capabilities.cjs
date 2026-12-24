@@ -45,10 +45,10 @@ function stringArray(value, field, id) {
 
 function validateCssCapabilities(matrix) {
   if (!isRecord(matrix)) invalid('root must be an object')
-  if (matrix.kind !== 'crabpad-css-capabilities') invalid('kind must be crabpad-css-capabilities')
+  if (matrix.kind !== 'crabkit-css-capabilities') invalid('kind must be crabkit-css-capabilities')
   if (matrix.schemaVersion !== 1) invalid('schemaVersion must be 1')
-  if (!isRecord(matrix.renderer) || matrix.renderer.id !== 'crabpad-vline' || matrix.renderer.externalChrome !== false) {
-    invalid('renderer must declare crabpad-vline with externalChrome=false')
+  if (!isRecord(matrix.renderer) || matrix.renderer.id !== 'crabkit-vline' || matrix.renderer.externalChrome !== false) {
+    invalid('renderer must declare crabkit-vline with externalChrome=false')
   }
   if (!Array.isArray(matrix.capabilities)) invalid('capabilities must be an array')
 

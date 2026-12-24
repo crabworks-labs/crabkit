@@ -322,7 +322,7 @@ class NativeUiCompiler {
         ...(nativeDev ? [
           `script.__hmrId = ${JSON.stringify(hash(file))}`,
           `globalThis.__VUE_HMR_RUNTIME__.createRecord(script.__hmrId, script)`,
-          `;(globalThis.__crabpadDevComponents ||= new Map()).set(script.__hmrId, script)`,
+          `;(globalThis.__crabkitDevComponents ||= new Map()).set(script.__hmrId, script)`,
         ] : []),
         'export default script',
       ].join('\n')
@@ -452,7 +452,7 @@ class NativeUiCompiler {
           if (args.path === sealedFile && !result.errors) {
             // hash、script、template 均消费本次 build 首次读取的同一份 Buffer。
             const digest = createHash('sha256').update(sealedSources.get(args.path)).digest('hex')
-            result.contents += `\nObject.defineProperty(script, '__crabpadLayoutSourceHash', { value: ${JSON.stringify(digest)} })`
+            result.contents += `\nObject.defineProperty(script, '__crabkitLayoutSourceHash', { value: ${JSON.stringify(digest)} })`
           }
           return result
         })

@@ -1,0 +1,18 @@
+// The standalone SDK host's executable identity. How resources are baked into an `.exe` lives
+// in `crabkit_assets::exe_resources`; the version comes from this crate's Cargo package.
+use crabkit_assets::exe_resources::{self, ExeIdentity};
+
+fn main() {
+    let identity = ExeIdentity {
+        internal_name: "crabkit-native".into(),
+        original_filename: "crabkit-native.exe".into(),
+        product_name: "CrabKit Native SDK".into(),
+        file_description: "CrabKit Native SDK host".into(),
+        company_name: "CrabKit".into(),
+        legal_copyright: String::new(),
+        lang_id: exe_resources::LANG_EN_US,
+    };
+    if let Err(error) = exe_resources::embed_for_target(None, identity) {
+        panic!("cannot bake the executable resources: {error}");
+    }
+}

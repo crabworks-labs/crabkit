@@ -5,7 +5,7 @@ const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 
 const root = path.resolve(__dirname, '../..')
-const runtime = path.join(root, 'crates/crabpad-runtime')
+const runtime = path.join(root, 'crates/crabkit-runtime')
 const examples = ['controls', 'inputs', 'overlays', 'message-lifecycle', 'naive-follower']
 
 function metadata() {
@@ -21,9 +21,9 @@ function assertFixtureArchitecture(data, files) {
   assert.ok(files.length > 0, 'current native author inputs must remain present')
   assert.deepEqual(files.filter(file => !/\.(vue|js|css)$/.test(file)), [],
     'fixtures contains author inputs only; Rust verification belongs to its crate')
-  assert.equal(data.packages.find(item => item.name === 'crabpad'), undefined,
+  assert.equal(data.packages.find(item => item.name === 'crabkit'), undefined,
     'the independent SDK must not contain the product application package')
-  const shared = data.packages.find(item => item.name === 'crabpad-runtime')
+  const shared = data.packages.find(item => item.name === 'crabkit-runtime')
   assert.ok(shared, 'independent runtime must exist')
   for (const name of examples) {
     const target = shared.targets.find(target => target.name === name && target.kind.includes('example'))
@@ -49,9 +49,9 @@ test('fixture oracle rejects a returned Rust host probe among otherwise valid au
 
 test('fixture oracle rejects a product application package even when its example source names the runtime', () => {
   const data = metadata()
-  const shared = data.packages.find(item => item.name === 'crabpad-runtime')
+  const shared = data.packages.find(item => item.name === 'crabkit-runtime')
   const target = shared.targets.find(item => item.name === 'controls' && item.kind.includes('example'))
   assert.ok(target, 'independent runtime example missing: controls')
-  data.packages.push({ ...shared, id: 'crabpad product fixture', name: 'crabpad', targets: [target] })
+  data.packages.push({ ...shared, id: 'crabkit product fixture', name: 'crabkit', targets: [target] })
   assert.throws(() => assertFixtureArchitecture(data, inputs()), /must not contain the product application package/)
 })

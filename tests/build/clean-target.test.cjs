@@ -21,8 +21,8 @@ function put(file, bytes = 'owned fixture output') {
 test('application rebuild clears non-cache outputs and stale deliverables while keeping Cargo caches and SDK', t => {
   const { directory, target } = fixture(t)
   const sdkWork = path.join(directory, 'sdk-work/browser-results.json')
-  const sdkArtifact = path.join(directory, '.artifacts/crabpad-sdk/sdk.manifest.json')
-  const keptCaches = ['release/crabpad.exe', 'release/deps/lib.rlib', '.rustc_info.json', 'cachedir.tag']
+  const sdkArtifact = path.join(directory, '.artifacts/crabkit/sdk.manifest.json')
+  const keptCaches = ['release/crabkit.exe', 'release/deps/lib.rlib', '.rustc_info.json', 'cachedir.tag']
   const staleDeliverables = ['release/demo-app-v0.1.0.zip', 'release/demo-app-v0.1.0.exe', 'release/SHA256SUMS.txt']
   const oldOutputs = ['sdk/release/old.exe', 'app/bundles/old.js', 'bundles/old.js', 'dist-app/legacy-package.zip',
     'custom-output/old.zip', 'verify/old.log', 'tmp/old.txt']
@@ -39,11 +39,11 @@ test('application rebuild clears non-cache outputs and stale deliverables while 
 test('SDK rebuild removes scratch but keeps Cargo caches, the SDK source, and verified SDK', t => {
   const { directory, target } = fixture(t)
   const sdkTarget = target
-  const caches = ['release/crabpad.exe', 'release/deps/lib.rlib', 'tools-tests/runtime/release/example.exe', '.rustc_info.json', 'cachedir.tag']
+  const caches = ['release/crabkit.exe', 'release/deps/lib.rlib', 'tools-tests/runtime/release/example.exe', '.rustc_info.json', 'cachedir.tag']
   const oldOutputs = ['tmp/sdk-export/old.js', 'verify/old.log', 'bundles/old.cjs', 'style-tables.json']
   const preserved = [
     path.join(directory, 'package.json'),
-    path.join(directory, '.artifacts/crabpad-sdk/sdk.manifest.json')]
+    path.join(directory, '.artifacts/crabkit/sdk.manifest.json')]
   for (const output of [...caches, ...oldOutputs]) put(path.join(sdkTarget, output))
   for (const output of preserved) put(output)
   resetTarget(directory, {}, 'sdk')
@@ -76,7 +76,7 @@ test('application rebuild refuses protected inputs before removing any old outpu
 
 
 test('both cleanup modes protect configured capture inputs and discover official capture manifests before deletion', t => {
-  for (const all of [false, true]) for (const which of ['CRABPAD_WEBREF_BROWSER_RESULTS', 'CRABPAD_LAYOUT_BROWSER_RESULTS', 'manifest']) {
+  for (const all of [false, true]) for (const which of ['CRABKIT_WEBREF_BROWSER_RESULTS', 'CRABKIT_LAYOUT_BROWSER_RESULTS', 'manifest']) {
     const { directory, target } = fixture(t)
     const file = path.join(target, 'evidence', which === 'manifest' ? 'capture-manifest.json' : 'custom-result.json')
     put(file, 'external input'); put(path.join(target, 'a-sentinel.txt'))
@@ -90,7 +90,7 @@ test('both cleanup modes protect configured capture inputs and discover official
 test('cleanup target is checkout-relative and rejects source, evidence, ancestor and drive roots', () => {
   for (const value of [undefined, '']) assert.equal(targetDirectory(ROOT, { CARGO_TARGET_DIR: value }), path.join(ROOT, 'target'))
   assert.equal(targetDirectory(ROOT, { CARGO_TARGET_DIR: 'target/selected' }), path.join(ROOT, 'target/selected'))
-  for (const value of ['.', '..', 'build', 'crates/crabpad-runtime', 'vue-native', '.tmp/evidence', path.parse(ROOT).root, 'project', 'tests/acceptance']) {
+  for (const value of ['.', '..', 'build', 'crates/crabkit-runtime', 'vue-native', '.tmp/evidence', path.parse(ROOT).root, 'project', 'tests/acceptance']) {
     assert.throws(() => targetDirectory(ROOT, { CARGO_TARGET_DIR: value }), /cannot/, value)
   }
 })

@@ -281,7 +281,7 @@ function schema(inventory, kind, runtimeBytes, buildId) {
   if (inventory.runtimeSha256 !== hash(runtimeBytes)) throw new Error('License material runtime identity mismatch')
   if (kind === 'distribution') {
     const product = isProduct(inventory.packages)
-    if (product && !inventory.ownerApproval) throw new Error('CrabPad owner approval evidence is required')
+    if (product && !inventory.ownerApproval) throw new Error('CrabKit owner approval evidence is required')
     const keys = product ? [...DISTRIBUTION_KEYS, 'ownerApproval', 'expressionReview', 'bundleInputs', 'assetLicenses'] : DISTRIBUTION_KEYS
     if (JSON.stringify(Object.keys(inventory).sort()) !== JSON.stringify([...keys].sort())) throw new Error('Distribution inventory must carry exactly the declared fields')
     if (inventory.buildId !== buildId) throw new Error('License material build generation mismatch')
@@ -325,9 +325,9 @@ function load(directory, runtimeBytes, kind, buildId, pending = false) {
   if (kind === 'distribution') {
     if (product) {
       const approval = ownerApproval(result.get(APPROVAL_PATH), inventory.packages, buildId, inventory.runtimeSha256)
-      if (!encoded(approval).equals(encoded(inventory.ownerApproval))) throw new Error('CrabPad owner approval identity mismatch')
-      if (!Array.isArray(inventory.expressionReview) || !encoded(expressionReview(inventory.packages)).equals(encoded(inventory.expressionReview))) throw new Error('CrabPad SPDX expression review inventory mismatch')
-      if (!Array.isArray(inventory.caveats) || !encoded(distributionCaveats(true)).equals(encoded(inventory.caveats))) throw new Error('CrabPad clearance caveats mismatch')
+      if (!encoded(approval).equals(encoded(inventory.ownerApproval))) throw new Error('CrabKit owner approval identity mismatch')
+      if (!Array.isArray(inventory.expressionReview) || !encoded(expressionReview(inventory.packages)).equals(encoded(inventory.expressionReview))) throw new Error('CrabKit SPDX expression review inventory mismatch')
+      if (!Array.isArray(inventory.caveats) || !encoded(distributionCaveats(true)).equals(encoded(inventory.caveats))) throw new Error('CrabKit clearance caveats mismatch')
       verifyBundleInputs(inventory.bundleInputs, result, buildId)
       verifyAssets(inventory.assetLicenses, result)
     }
@@ -436,7 +436,7 @@ function writeDistribution({ source, buildId, runtime, cargoDirectory, javascrip
   if (product) {
     const approved = ownerApproval(approvalBytes, packages, buildId, runtimeSha256)
     contents.set(APPROVAL_PATH, approvalBytes)
-    if (!assetLicenseIndex || !bundleMetadata) throw new Error('CrabPad asset and esbuild license evidence is required')
+    if (!assetLicenseIndex || !bundleMetadata) throw new Error('CrabKit asset and esbuild license evidence is required')
     const assetLicenses = captureAssets(source, assetLicenseIndex, contents)
     assetGroups = verifyAssets(assetLicenses, contents)
     const bundleInputs = captureBundleInputs(bundleMetadata, contents)
@@ -446,8 +446,8 @@ function writeDistribution({ source, buildId, runtime, cargoDirectory, javascrip
   const notices = [
     '# Third-party original license materials', '', STATUS, '',
     'This inventory does not grant a main-project license or certify redistribution. Missing inputs remain listed below.', '',
-    ...(product ? ['## CrabPad application owner approval', '',
-      `swords approved distribution of CrabPad-owned application material under Apache-2.0. Evidence: ${APPROVAL_PATH} (SHA-256: ${productEvidence.ownerApproval.evidence.sha256}).`,
+    ...(product ? ['## CrabKit application owner approval', '',
+      `swords approved distribution of CrabKit-owned application material under Apache-2.0. Evidence: ${APPROVAL_PATH} (SHA-256: ${productEvidence.ownerApproval.evidence.sha256}).`,
       'This is a record of the owner statement, not a signature or a third-party grant.',
       `Build: ${buildId}; runtime SHA-256: ${runtimeSha256}.`,
       `Compound/legacy expressions pending review: ${productEvidence.expressionReview.length} (see inventory.json).`, ''] : []),

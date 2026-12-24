@@ -15,7 +15,7 @@ async function main() {
   const args = process.argv.slice(2)
   if (args.length > 1 || (args.length === 1 && args[0] !== 'sdk')) throw new Error('Usage: test.cjs [sdk]')
   const { target } = resolveSdkBuildPaths(sdkRoot)
-  const journal = safeJournal(target, process.env.CRABPAD_NODE_TEST_JOURNAL)
+  const journal = safeJournal(target, process.env.CRABKIT_NODE_TEST_JOURNAL)
   process.exitCode = await runTests({ root: sdkRoot, target, files: discoverSdkTests(), journal, checkReceipts: true, unlimited: true })
 }
 

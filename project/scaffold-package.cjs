@@ -8,13 +8,13 @@ const { readDistribution } = require('../licenses/license-materials.cjs')
 const ASSETS = 'assets.manifest.json'
 const DISTRIBUTION = 'distribution.manifest.json'
 const INCOMPLETE = 'INCOMPLETE.txt'
-const RUNTIME = 'crabpad-native.exe'
+const RUNTIME = 'crabkit-native.exe'
 const MAX_FILE = 64 * 1024 * 1024
 const MAX_TOTAL = 256 * 1024 * 1024
 const REQUIRED = ['app.cjs', 'author.tbl', 'components.tbl', 'build-id.txt', 'native.config.json',
   'fonts/NotoSansSC-Regular.ttf', 'fonts/NotoSansSC-Bold.ttf', 'fonts/OFL.txt']
 const GENERATED = {
-  'run.cmd': '@echo off\r\nsetlocal EnableExtensions DisableDelayedExpansion\r\n"%~dp0crabpad-native.exe" --root "%~dp0."\r\nexit /b %ERRORLEVEL%\r\n',
+  'run.cmd': '@echo off\r\nsetlocal EnableExtensions DisableDelayedExpansion\r\n"%~dp0crabkit-native.exe" --root "%~dp0."\r\nexit /b %ERRORLEVEL%\r\n',
   'CANDIDATE_ONLY.txt': 'Local candidate only: complete redistribution licenses, runtime dependencies and clean-machine validation remain pending.\n',
   'README.md': `# Native Vue local candidate
 
@@ -119,7 +119,7 @@ function checkBytes(bytes, expected) {
 }
 function checkGeneration(manifest, contents) {
   const build = contents.get('build-id.txt').toString('utf8').trim()
-  const banner = `/*! crabpad-build-id: ${manifest.buildId} */\n`
+  const banner = `/*! crabkit-build-id: ${manifest.buildId} */\n`
   if (build !== manifest.buildId || !contents.get('app.cjs').toString('utf8').startsWith(banner)) {
     throw new Error('Resource bundle generation mismatch')
   }

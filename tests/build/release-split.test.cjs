@@ -20,7 +20,7 @@ test('verified SDK checks platform, sources and starter runtime payload integrit
   const source = path.join(workspace, 'Cargo.lock')
   fs.writeFileSync(source, 'native inputs')
   const identity = () => sourceIdentity(workspace, ['Cargo.lock'])
-  assert.equal(artifact, path.join(workspace, '.artifacts', 'crabpad-sdk'))
+  assert.equal(artifact, path.join(workspace, '.artifacts', 'crabkit'))
   assert.throws(() => loadArtifact(artifact, identity()), /npm run build/)
   fs.mkdirSync(path.join(artifact, 'starter', 'native'), { recursive: true })
   fs.writeFileSync(path.join(artifact, 'starter', 'package.json'), '{}')

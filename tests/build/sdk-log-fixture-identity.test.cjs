@@ -18,15 +18,15 @@ const APPLICATION_FILES = [
   'app/tests/helpers/workspace-temp.cjs',
 ]
 const SDK_FILES = [
-  'crates/crabpad-runtime/src/lib.rs',
+  'crates/crabkit-runtime/src/lib.rs',
   'vue-native/components/AppTitleBar.vue',
   'vue-native/components/native/index.ts',
   'Cargo.lock',
 ]
 
 before(() => {
-  assert.ok(process.env.CRABPAD_TEST_TMP, 'Test fixtures must use selected target/tmp')
-  directory = fs.mkdtempSync(path.join(process.env.CRABPAD_TEST_TMP, 'sdk-decouple-identity-'))
+  assert.ok(process.env.CRABKIT_TEST_TMP, 'Test fixtures must use selected target/tmp')
+  directory = fs.mkdtempSync(path.join(process.env.CRABKIT_TEST_TMP, 'sdk-decouple-identity-'))
   base = path.join(directory, 'base')
   for (const input of INPUTS) {
     const target = path.join(base, input)

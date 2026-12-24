@@ -18,7 +18,7 @@ const Page = {
 
 globalThis.VLINE = {
   mount() {
-    if (globalThis.__kb !== undefined || globalThis.__crabpadPluginAsset !== undefined) {
+    if (globalThis.__kb !== undefined || globalThis.__crabkitPluginAsset !== undefined) {
       throw new Error('standalone runtime must not install product services')
     }
     app = renderer.createApp(Page)

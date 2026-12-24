@@ -41,8 +41,8 @@ test('real Vue scoped CSS transitions share GPU midpoint, geometry, events and i
   const target = cargoTestTarget('runtime')
   const env = { ...process.env, CARGO_TARGET_DIR: target, TEMP: tmp, TMP: tmp }
   for (const [name, args] of [
-    ['stylec-build', ['build', '--offline', '--locked', '--release', '-p', 'crabpad-stylec']],
-    ['example-build', ['build', '--offline', '--locked', '--release', '-p', 'crabpad-runtime', '--example', 'css-transition']],
+    ['stylec-build', ['build', '--offline', '--locked', '--release', '-p', 'crabkit-stylec']],
+    ['example-build', ['build', '--offline', '--locked', '--release', '-p', 'crabkit-runtime', '--example', 'css-transition']],
   ]) {
     const result = spawnSync('cargo', args, { cwd: root, env, encoding: 'utf8', timeout: 600000 })
     fs.writeFileSync(path.join(out, name + '.log'), `${result.stdout || ''}${result.stderr || ''}`)
@@ -50,7 +50,7 @@ test('real Vue scoped CSS transitions share GPU midpoint, geometry, events and i
     assert.equal(result.status, 0, result.stderr || result.stdout)
   }
   const extension = process.platform === 'win32' ? '.exe' : ''
-  const compiler = path.join(target, 'release', 'crabpad-stylec' + extension)
+  const compiler = path.join(target, 'release', 'crabkit-stylec' + extension)
   const compiled = spawnSync(compiler, [path.join(out, 'author.css'), path.join(out, 'author.tbl')], { cwd: root, env, encoding: 'utf8', timeout: 30000 })
   fs.writeFileSync(path.join(out, 'stylec.log'), `${compiled.stdout || ''}${compiled.stderr || ''}`)
   assert.ifError(compiled.error)

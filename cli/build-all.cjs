@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict'
 // 应用仓库唯一的构建入口：`npm run build` / `npm test` / `npm run verify` / `npm run release` 与
-// `crabpad-sdk <动词>` 全部落到这里，批次标签（mode）决定跑哪些阶段。整条流水线共享一个 runner，
+// `crabkit <动词>` 全部落到这里，批次标签（mode）决定跑哪些阶段。整条流水线共享一个 runner，
 // 因此 10 分钟总限时与 4096 MiB 内存红线覆盖全流程，而不是每个脚本各算各的。
 //
 // 阶段顺序即设计文档的顺序：SDK 成品校验 → Cargo Release → 单一 app.cjs + author.tbl 编译与
@@ -13,7 +13,7 @@ const path = require('node:path')
 const { spawn } = require('node:child_process')
 const { createRunner, runBuildPipeline } = require('../build/build-pipeline.cjs')
 const { parseArgs, validateOptions, resolveBuildPolicy, describeConcurrency } = require('../build/build-policy.cjs')
-const { prepareEnvironment, clearTarget } = require('../crabpad-build.cjs')
+const { prepareEnvironment, clearTarget } = require('../crabkit-build.cjs')
 const { watchProcessBudget } = require('../build/process-budget.cjs')
 const { withResourceLock } = require('../testing/resource-lock.cjs')
 const { SDK_ROOT, loadApplicationConfig } = require('../project/app-config.cjs')
@@ -34,7 +34,7 @@ function codedError(message, code) {
   return error
 }
 
-// 构建批次由位置参数给出；`--test` 是 `crabpad-sdk test` 之外的等价写法，只切换批次，不改变
+// 构建批次由位置参数给出；`--test` 是 `crabkit test` 之外的等价写法，只切换批次，不改变
 // 任何交付物选项（因此出现在 release/build 上会被拒绝，见 validateMode）。
 function splitMode(args) {
   if (args.length && MODES.includes(args[0])) return { mode: args[0], rest: args.slice(1) }
@@ -43,7 +43,7 @@ function splitMode(args) {
 
 function validateMode(mode, options) {
   if (options.sdk) {
-    throw new Error('--sdk 只构建 SDK 自身（npm --prefix ../crabpad-sdk run build，即 cli/build-sdk.cjs）；'
+    throw new Error('--sdk 只构建 SDK 自身（npm --prefix ../crabkit run build，即 cli/build-sdk.cjs）；'
       + '应用发布请用 build/test/verify/package/bundle/release 批次')
   }
   if (mode === 'build' || mode === 'test' || mode === 'verify') {
@@ -143,7 +143,7 @@ async function main(argv = process.argv.slice(2)) {
   const options = validateOptions(parseArgs(rest))
   validateMode(mode, options)
   const root = process.cwd()
-  const sdkRoot = process.env.CRABPAD_SDK_DIR ? path.resolve(process.env.CRABPAD_SDK_DIR) : SDK_ROOT
+  const sdkRoot = process.env.CRABKIT_SDK_DIR ? path.resolve(process.env.CRABKIT_SDK_DIR) : SDK_ROOT
   // 成品校验先于任何删除：SDK 未就绪时不能先把上一代产物清掉。
   const app = loadApplicationConfig(root, { outputDirectory: options.outDir, sdkRoot, verifySdk: true })
   const policy = resolveBuildPolicy(app.config)
@@ -153,7 +153,7 @@ async function main(argv = process.argv.slice(2)) {
   const io = { run: createCommandIo({ runner, env, root: app.root, target: app.paths.target, policy, log }), log }
   const stages = createStages({ app, runner, env, policy, io, log })
 
-  log(`crabpad-sdk ${mode}: ${app.root}`)
+  log(`crabkit ${mode}: ${app.root}`)
   log(`  entry   ${path.relative(app.root, app.entryFile).split(path.sep).join('/')} -> ${app.paths.packageName}`)
   log(`  SDK kit ${app.sdk.artifact}`)
   log(`  target  ${app.paths.target}`)

@@ -33,7 +33,7 @@ test('real QuickJS and Vue preserve native event propagation, model and unmount 
   assert.equal(Object.keys(built.metafile.inputs).some(file => /@vue[\\/]runtime-dom|editor-shim|stores[\\/]documents/.test(file)), false)
   const target = cargoTestTarget('runtime')
   const env = { ...process.env, CARGO_TARGET_DIR: target, TEMP: tmp, TMP: tmp }
-  const compile = spawnSync('cargo', ['build', '--offline', '--locked', '--release', '-p', 'crabpad-runtime', '--example', 'native-events'], {
+  const compile = spawnSync('cargo', ['build', '--offline', '--locked', '--release', '-p', 'crabkit-runtime', '--example', 'native-events'], {
     cwd: root, env, encoding: 'utf8', timeout: 600000,
   })
   fs.writeFileSync(path.join(out, 'compile.log'), `${compile.stdout || ''}${compile.stderr || ''}`)

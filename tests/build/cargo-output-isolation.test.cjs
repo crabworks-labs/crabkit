@@ -51,11 +51,11 @@ function sourceVerification({ failed = false, drift = false, unreadable = false,
   const selectedTmp = path.join(selected, 'tmp')
   const detached = path.join(selected, 'tools-tests', 'source-package')
   const work = path.join(selectedTmp, 'runtime-source-package-controlled', 'workspace')
-  const sourcePath = path.join(work, 'crates/crabpad-runtime/src/lib.rs')
+  const sourcePath = path.join(work, 'crates/crabkit-runtime/src/lib.rs')
   // The detached run now enumerates (--list), classifies (metadata + source scan), inventories
   // (JSON compiler-artifacts) and then executes the non-GPU test executables directly. Six
   // binaries with sixty listed tests each sit above every denominator gate; `short` keeps one.
-  const binaries = Array.from({ length: short ? 1 : 6 }, (_, index) => `crabpad_runtime-fixture${index}.exe`)
+  const binaries = Array.from({ length: short ? 1 : 6 }, (_, index) => `crabkit_runtime-fixture${index}.exe`)
   const executable = name => path.join(detached, 'debug/deps', name)
   let compiled = false
   const fakeFs = {
@@ -63,11 +63,11 @@ function sourceVerification({ failed = false, drift = false, unreadable = false,
     mkdirSync() {}, cpSync() {}, copyFileSync() {},
     mkdtempSync: prefix => prefix + 'controlled',
     writeFileSync: (file, text) => records.push({ file, text }),
-    existsSync: file => file.startsWith(path.join(selected, 'release')) && !(missing && file.endsWith('crabpad-native.exe')),
+    existsSync: file => file.startsWith(path.join(selected, 'release')) && !(missing && file.endsWith('crabkit-native.exe')),
     readFileSync(file) {
-      if (missing && file.endsWith('crabpad-native.exe')) throw new Error('ENOENT selected native executable')
-      if (unreadable && file.endsWith('crabpad-native.exe')) throw new Error('EACCES selected native executable')
-      return Buffer.from(compiled && drift && file.endsWith('crabpad-native.exe') ? 'changed binary' : 'original binary')
+      if (missing && file.endsWith('crabkit-native.exe')) throw new Error('ENOENT selected native executable')
+      if (unreadable && file.endsWith('crabkit-native.exe')) throw new Error('EACCES selected native executable')
+      return Buffer.from(compiled && drift && file.endsWith('crabkit-native.exe') ? 'changed binary' : 'original binary')
     },
   }
   vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
@@ -98,9 +98,9 @@ function sourceVerification({ failed = false, drift = false, unreadable = false,
           }
         }
         if (args[0] === 'metadata') {
-          return { status: 0, stderr: '', stdout: JSON.stringify({ packages: [{ name: 'crabpad-runtime',
-            manifest_path: path.join(work, 'crates/crabpad-runtime/Cargo.toml'),
-            targets: [{ kind: ['lib'], name: 'crabpad_runtime', src_path: sourcePath }] }] }) }
+          return { status: 0, stderr: '', stdout: JSON.stringify({ packages: [{ name: 'crabkit-runtime',
+            manifest_path: path.join(work, 'crates/crabkit-runtime/Cargo.toml'),
+            targets: [{ kind: ['lib'], name: 'crabkit_runtime', src_path: sourcePath }] }] }) }
         }
         if (!compiled) { compiled = true; return { status: 0, stdout: '', stderr: '' } }
         if (args.includes('--message-format=json')) {
@@ -126,7 +126,7 @@ test('detached source verification reports child failure and binary drift togeth
   assert.ok(failure, 'both negative controls must fail the real verifier test')
   assert.match(failure.message, /selection_host FAILED/)
   assert.match(failure.message, /101/)
-  assert.match(failure.message, /selected binary changed:.*crabpad-native\.exe/)
+  assert.match(failure.message, /selected binary changed:.*crabkit-native\.exe/)
   assert.ok(records.some(row => row.file.endsWith('target-identity.json')))
   const verdict = JSON.parse(records.find(row => row.file.endsWith('verdict.json')).text)
   assert.ok(verdict.failures.some(message => message.includes('exit=101')))
@@ -136,8 +136,8 @@ test('detached source verification reports child failure and binary drift togeth
 for (const [name, controls, expected, absent] of [
   ['child failure only', { failed: true }, /selection_host FAILED/, /selected binary changed/],
   ['binary drift only', { drift: true }, /selected binary changed/, /exit=101/],
-  ['unreadable selected input', { unreadable: true }, /selected input unreadable before:.*crabpad-native\.exe.*EACCES/, /exit=101/],
-  ['missing selected input', { missing: true }, /selected input unreadable before:.*crabpad-native\.exe.*ENOENT/, /exit=101/],
+  ['unreadable selected input', { unreadable: true }, /selected input unreadable before:.*crabkit-native\.exe.*EACCES/, /exit=101/],
+  ['missing selected input', { missing: true }, /selected input unreadable before:.*crabkit-native\.exe.*ENOENT/, /exit=101/],
   ['insufficient target coverage', { short: true }, /target coverage incomplete/, /selected binary changed/],
   ['launch error', { launchError: true }, /launch\/error: synthetic launch failure/, /selected binary changed/],
 ]) {

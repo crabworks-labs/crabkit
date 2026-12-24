@@ -7,7 +7,7 @@ const { assertPlainTree } = require('./build/build-paths.cjs')
 
 const SDK_ROOT = path.resolve(__dirname, '.')
 const MANIFEST = 'sdk.manifest.json'
-const SDK_REQUIRED_FILES = Object.freeze(['starter/native/crabpad-native.exe', 'starter/native/crabpad-stylec.exe'])
+const SDK_REQUIRED_FILES = Object.freeze(['starter/native/crabkit-native.exe', 'starter/native/crabkit-stylec.exe'])
 const INPUTS = Object.freeze([
   'Cargo.toml', 'Cargo.lock', '.cargo',
   'package.json', 'package-lock.json',
@@ -18,7 +18,7 @@ const INPUTS = Object.freeze([
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const platform = () => `${process.platform}-${process.arch}`
-const artifactDirectory = (sdkRoot = SDK_ROOT) => path.join(sdkRoot, '.artifacts', 'crabpad-sdk')
+const artifactDirectory = (sdkRoot = SDK_ROOT) => path.join(sdkRoot, '.artifacts', 'crabkit')
 
 function sourceIdentity(sdkRoot = SDK_ROOT, inputs = INPUTS) {
   const files = []
@@ -62,7 +62,7 @@ function loadArtifact(directory, identity) {
     }
     return { directory, files }
   } catch (error) {
-    throw new Error(`SDK unavailable at ${directory}: ${error.message}. Rebuild with npm run build in crabpad-sdk.`, { cause: error })
+    throw new Error(`SDK unavailable at ${directory}: ${error.message}. Rebuild with npm run build in crabkit.`, { cause: error })
   }
 }
 

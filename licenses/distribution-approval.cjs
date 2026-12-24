@@ -2,7 +2,7 @@
 const { sha256 } = require('./cargo-source.cjs')
 
 const APPROVAL_PATH = 'owner-approval.json'
-const SDK_LOCAL_CRATES = new Set(['crabpad-runtime', 'crabpad-assets', 'crabpad-stylec', 'crabpad-audio'])
+const SDK_LOCAL_CRATES = new Set(['crabkit-runtime', 'crabkit-assets', 'crabkit-stylec', 'crabkit-audio'])
 const isProduct = packages => packages.some(pkg => pkg?.ecosystem === 'cargo' && pkg.source === null && !SDK_LOCAL_CRATES.has(pkg.name))
 
 function ownerApproval(value, packages, buildId, runtimeSha256) {

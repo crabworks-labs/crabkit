@@ -40,7 +40,7 @@ function expectInvalid(fn, pattern) {
 test('a valid application config becomes frozen, resolved build inputs', t => {
   const { root, app, target, sdkRoot } = loadApplicationFixture(t, validConfig())
   assert.equal(app.root, path.resolve(root))
-  assert.equal(app.configFile, path.join(root, 'crabpad.config.cjs'))
+  assert.equal(app.configFile, path.join(root, 'crabkit.config.cjs'))
   assert.equal(app.entryFile, path.join(root, 'src', 'main.js'))
   assert.equal(app.iconFile, null)
   assert.equal(app.sdk.root, sdkRoot)
@@ -125,22 +125,22 @@ test('unknown fields and unsafe values are rejected with INVALID_APP_CONFIG', t 
     const fixture = applicationFixture(t, config)
     return () => loadApplicationConfig(fixture.root, { env: { CARGO_TARGET_DIR: 'target' }, sdkRoot: fixture.sdkRoot })
   }
-  expectInvalid(run({ rust: { binaries: ['fixture-app'], secret: true } }), /Invalid rust in crabpad\.config\.cjs: unknown field secret/)
+  expectInvalid(run({ rust: { binaries: ['fixture-app'], secret: true } }), /Invalid rust in crabkit\.config\.cjs: unknown field secret/)
   expectInvalid(run({ assets: { trees: [{ source: 'assets', destination: 'models', skip: ['a/b'] }] } }),
-    /Invalid assets\.trees\[0\]\.skip in crabpad\.config\.cjs: expected a bare name, got a\/b/)
+    /Invalid assets\.trees\[0\]\.skip in crabkit\.config\.cjs: expected a bare name, got a\/b/)
   expectInvalid(run({ verifyGates: [{ name: 'dup', command: 'node' }, { name: 'dup', command: 'node' }] }),
-    /Invalid verifyGates in crabpad\.config\.cjs: duplicate gate dup/)
+    /Invalid verifyGates in crabkit\.config\.cjs: duplicate gate dup/)
   expectInvalid(run({ installer: { uncompressed: ['weights/'] } }),
-    /Invalid installer\.uncompressed in crabpad\.config\.cjs: expected a package-relative directory without a trailing separator/)
+    /Invalid installer\.uncompressed in crabkit\.config\.cjs: expected a package-relative directory without a trailing separator/)
   expectInvalid(run({ installer: { uncompressed: ['weights', 'weights'] } }),
-    /Invalid installer\.uncompressed in crabpad\.config\.cjs: duplicate directory weights/)
+    /Invalid installer\.uncompressed in crabkit\.config\.cjs: duplicate directory weights/)
   expectInvalid(run({ rust: { manifest: '../Cargo.toml' } }),
-    /Invalid rust\.manifest in crabpad\.config\.cjs: path may not contain \. or \.\./)
+    /Invalid rust\.manifest in crabkit\.config\.cjs: path may not contain \. or \.\./)
   expectInvalid(run({ rust: { binaries: ['fixture-app'], styleTables: [{ label: 'x', checkedIn: 'a.tbl', tool: 'unknown' }] } }),
-    /Invalid rust\.styleTables\[0\]\.tool in crabpad\.config\.cjs: expected stylec, check or node/)
+    /Invalid rust\.styleTables\[0\]\.tool in crabkit\.config\.cjs: expected stylec, check or node/)
   expectInvalid(run({ assets: { texts: [{ destination: 'a.txt', content: '' }] } }),
-    /Invalid assets\.texts\[0\]\.content in crabpad\.config\.cjs: expected a non-empty string/)
-  expectInvalid(run({ rust: { binaries: ['not a crate'] } }), /Invalid rust\.binaries in crabpad\.config\.cjs: invalid crate name not a crate/)
+    /Invalid assets\.texts\[0\]\.content in crabkit\.config\.cjs: expected a non-empty string/)
+  expectInvalid(run({ rust: { binaries: ['not a crate'] } }), /Invalid rust\.binaries in crabkit\.config\.cjs: invalid crate name not a crate/)
 })
 
 test('relative paths stay inside the application root and package paths always use forward slashes', () => {
@@ -179,7 +179,7 @@ test('an unbuilt SDK kit is reported with the path that is missing', t => {
   const missing = path.join(fixture.root, 'absent-sdk')
   assert.throws(
     () => loadApplicationConfig(fixture.root, { env: { CARGO_TARGET_DIR: 'target' }, sdkRoot: missing }),
-    error => error.message.includes(`Verified SDK kit is missing: ${path.join(missing, '.artifacts', 'crabpad-sdk', 'starter', 'native')}`)
+    error => error.message.includes(`Verified SDK kit is missing: ${path.join(missing, '.artifacts', 'crabkit', 'starter', 'native')}`)
       && error.message.includes('Build the SDK first'),
   )
 })

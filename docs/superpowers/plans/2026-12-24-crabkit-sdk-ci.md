@@ -1,0 +1,185 @@
+# CrabKit SDK Windows CI Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use `subagent-driven-development` (recommended) or `executing-plans` to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Add a Windows GitHub Actions workflow that validates the current CrabKit Phase A worktree without weakening its memory guard.
+
+**Architecture:** One job on `windows-latest` installs the locked npm dependencies and pinned Node/Rust toolchains, then runs the SDK build and Node test commands sequentially. The workflow uses one worker for Cargo, Rust tests, and Node tests; the existing 4096 MiB guard remains authoritative and any build, test, memory-guard, or timeout failure fails the job.
+
+**Tech Stack:** GitHub Actions YAML, `actions/checkout@v4`, `actions/setup-node@v4`, `dtolnay/rust-toolchain@stable` with Rust `1.96.0`, Node.js `22.23.1`, npm, Cargo, Rust tests, and CrabKit Node tests.
+
+## Global Constraints
+
+- Use `windows-latest`; job timeout is 20 minutes.
+- Support `push`, `pull_request`, and `workflow_dispatch` triggers.
+- Pin Node.js to `22.23.1` and Rust to `1.96.0`.
+- Run `npm ci`, `npm run build`, and `npm test` sequentially; no step may be skipped after a preceding failure.
+- Set `CRABKIT_CARGO_JOBS=1`, `CRABKIT_RUST_TEST_THREADS=1`, and `CRABKIT_NODE_TEST_WORKERS=1`.
+- Keep the existing `4096 MiB` minimum-free-memory guard unchanged; do not skip tests or lower the threshold.
+- Do not checkout CrabPad, run application `verify` or Release, add cross-repository tokens/secrets, or add Cargo/npm dependencies in this stage.
+- All current CrabKit Phase A changes and the workflow must be committed and pushed only to `ci/phase-a-sdk-ci-20261224`; never push to `main`.
+- A failed or timed-out hosted run is not a pass and does not authorize starting the CrabPad CI stage or Phase B.
+- Do not run `git commit` or `git push` outside the explicitly authorized temporary branch.
+
+---
+
+## File Map
+
+- Create `.github/workflows/sdk-ci.yml`: the only executable CI configuration added in this plan.
+- Create `docs/superpowers/plans/2026-12-24-crabkit-sdk-ci.md`: this implementation checklist and validation contract.
+- Include the existing, already-reviewed CrabKit Phase A worktree changes in the temporary-branch payload only after reviewing the complete path list; do not stage or modify the sibling CrabPad repository.
+
+### Task 1: Add the CrabKit SDK workflow
+
+**Files:**
+- Create: `.github/workflows/sdk-ci.yml`
+
+**Interfaces:**
+- Consumes: the CrabKit repository root, `package-lock.json`, `npm run build`, `npm test`, and the existing build/test memory policy.
+- Produces: a single `sdk` GitHub Actions job that reports toolchain versions and runs dependency install, SDK build, and Node tests in order.
+
+- [ ] **Step 1: Create the workflow with the approved triggers, toolchains, guard environment, and sequential commands.**
+
+```yaml
+name: CrabKit SDK CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sdk:
+    name: SDK build and tests
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      CRABKIT_CARGO_JOBS: "1"
+      CRABKIT_RUST_TEST_THREADS: "1"
+      CRABKIT_NODE_TEST_WORKERS: "1"
+    steps:
+      - name: Checkout CrabKit
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22.23.1
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.23.1
+
+      - name: Setup Rust 1.96.0
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.96.0
+
+      - name: Report toolchain versions
+        run: |
+          node --version
+          npm --version
+          rustc --version
+          cargo --version
+
+      - name: Install locked npm dependencies
+        run: npm ci
+
+      - name: Build CrabKit SDK
+        run: npm run build
+
+      - name: Run CrabKit Node tests
+        run: npm test
+```
+
+- [ ] **Step 2: Stage only the new workflow, then check whitespace and inspect its exact diff.**
+
+Run from the CrabKit repository root:
+
+```powershell
+git add -- .github/workflows/sdk-ci.yml
+git diff --cached --check
+git diff --cached -- .github/workflows/sdk-ci.yml
+```
+
+Expected: only `.github/workflows/sdk-ci.yml` is staged at this point; `git diff --cached --check` exits 0; the diff contains exactly the YAML above and no CrabPad path, token, secret, Release, or application verification step.
+
+- [ ] **Step 3: Verify the workflow's command and resource-policy ordering from the diff.**
+
+Expected order is checkout → Node setup → Rust setup → version report → `npm ci` → `npm run build` → `npm test`. All three worker variables are job-level environment values, and the workflow contains no `continue-on-error`, conditional skip, or change to the 4096 MiB guard.
+
+### Task 2: Audit and publish the approved temporary-branch payload
+
+**Files:**
+- Include: all reviewed CrabKit Phase A source, test, configuration, documentation, rename, and deletion changes already present in the CrabKit working tree.
+- Include: `.github/workflows/sdk-ci.yml` and this plan.
+- Exclude: every file in the sibling CrabPad repository and any unrelated local artifact.
+
+**Interfaces:**
+- Consumes: Task 1 workflow, the already-created branch `ci/phase-a-sdk-ci-20261224`, and current CrabKit Phase A worktree edits.
+- Produces: one reviewed commit on the temporary branch and one pushed commit SHA that GitHub Actions can test.
+
+- [ ] **Step 1: Reconfirm the target branch and enumerate every changed path before staging.**
+
+Run from the CrabKit repository root:
+
+```powershell
+git branch --show-current
+git status --short
+git diff --name-status
+```
+
+Expected branch: `ci/phase-a-sdk-ci-20261224`. Review every listed path as part of the current CrabKit SDK rename/AppId Phase A work or the CI plan/workflow. Stop without staging if the branch differs or an unrelated artifact appears.
+
+- [ ] **Step 2: Stage the reviewed CrabKit payload and verify the staged boundary.**
+
+```powershell
+git add -A
+git diff --cached --check
+git diff --cached --name-status
+git diff --cached --stat
+```
+
+Expected: `git diff --cached --check` exits 0; the staged list contains only the reviewed CrabKit Phase A changes, the approved design/plan/workflow documents, and corresponding CrabKit path renames/deletions. No CrabPad repository path is staged.
+
+- [ ] **Step 3: Commit the reviewed payload on the temporary branch.**
+
+```powershell
+git commit -m "ci: verify CrabKit SDK on Windows"
+```
+
+Expected: one new commit on `ci/phase-a-sdk-ci-20261224`; no commit is made on `main`.
+
+- [ ] **Step 4: Push only the authorized temporary branch.**
+
+```powershell
+git push -u origin ci/phase-a-sdk-ci-20261224
+```
+
+Expected: the remote branch advances to the new commit. Do not push any other ref.
+
+### Task 3: Verify the hosted SDK gates
+
+**Files:**
+- Read-only inspection: GitHub Actions run for `ci/phase-a-sdk-ci-20261224`.
+
+**Interfaces:**
+- Consumes: the pushed temporary-branch commit SHA and workflow run triggered by its push.
+- Produces: recorded evidence for branch, commit SHA, toolchain versions, and successful `npm ci`, `npm run build`, and `npm test` steps.
+
+- [ ] **Step 1: Open the CrabKit repository's GitHub Actions page and select the `CrabKit SDK CI` run for `ci/phase-a-sdk-ci-20261224`.**
+
+Expected: the run's branch and commit SHA match the pushed temporary-branch HEAD. If no run was created, inspect the repository's Actions status and workflow event checks; do not claim a pass.
+
+- [ ] **Step 2: Inspect the complete job log and confirm the recorded Node/Rust versions.**
+
+Expected: Node reports `v22.23.1`; Rust reports `rustc 1.96.0`; the job shows `npm ci`, `npm run build`, and `npm test` as separate successful sequential steps.
+
+- [ ] **Step 3: Record the final run result without changing the guard or rerunning blindly.**
+
+Expected: only a successful run on the exact pushed SHA passes this CI task. A failure, memory-guard stop, or 20-minute timeout remains a failure; preserve its log evidence and stop before any CrabPad CI or Phase B work.
+
+## Self-Review
+
+- Spec coverage: workflow file, three triggers, Windows runner, exact Node/Rust versions, 20-minute timeout, one-worker settings, sequential build/test, unchanged 4096 MiB guard, no CrabPad/cross-repository token/Release, temporary-branch-only push, and exact SHA/run verification are covered above.
+- Placeholder scan: no TBD, TODO, or incomplete implementation instructions are present; commands and expected results are explicit.
+- Type/step consistency: the `sdk` job emits one run whose SHA is verified in Task 3; the three required environment variable names and three npm commands match the approved design.

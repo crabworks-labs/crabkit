@@ -18,11 +18,11 @@ const digest = bytes => crypto.createHash('sha256').update(bytes).digest('hex')
 // finalizer produces it from the same bytes every test starts from.
 function stageSource(projectRoot) {
   const source = path.join(projectRoot, 'target/build/test-generation')
-  const runtime = path.join(projectRoot, 'native/crabpad-native.exe')
+  const runtime = path.join(projectRoot, 'native/crabkit-native.exe')
   fs.mkdirSync(path.join(source, 'fonts'), { recursive: true })
   fs.mkdirSync(path.dirname(runtime), { recursive: true })
   const data = {
-    'app.cjs': '/*! crabpad-build-id: test-generation */\nvoid 0;',
+    'app.cjs': '/*! crabkit-build-id: test-generation */\nvoid 0;',
     'author.tbl': '', 'components.tbl': 'fixture compiled component table', 'build-id.txt': 'test-generation\n',
     'native.config.json': '{"width":640,"height":480}',
     'fonts/NotoSansSC-Regular.ttf': 'fixture-font-regular',
@@ -38,7 +38,7 @@ function stageSource(projectRoot) {
   fs.writeFileSync(runtime, 'MZ fixture runtime; not executable')
   const { captureCargo, writeDistribution } = require('../../licenses/license-materials.cjs')
   const cargoDirectory = path.join(projectRoot, 'native/cargo-licenses')
-  captureCargo({ packages: [{ name: 'crabpad-runtime', version: '0.0.0', license: null,
+  captureCargo({ packages: [{ name: 'crabkit-runtime', version: '0.0.0', license: null,
     manifest: path.join(root, 'Cargo.toml'), licenseFiles: [] }], runtime, directory: cargoDirectory })
   writeDistribution({ source, runtime, cargoDirectory, buildId: 'test-generation', javascript: [] })
   return { projectRoot, source, runtime, outDir:path.join(projectRoot, 'target/package/candidate') }
@@ -77,11 +77,11 @@ test('candidate finalizer copies only declared resources, accepts empty author s
   const moved = path.join(f.projectRoot, 'relocated package')
   fs.renameSync(f.outDir, moved)
   assert.equal(verifyStandaloneCandidate(moved).buildId, 'test-generation')
-  assert.match(fs.readFileSync(path.join(moved, 'run.cmd'), 'utf8'), /%~dp0crabpad-native\.exe/)
+  assert.match(fs.readFileSync(path.join(moved, 'run.cmd'), 'utf8'), /%~dp0crabkit-native\.exe/)
   assert.ok(!fs.readFileSync(path.join(moved, 'README.md'), 'utf8').includes(f.projectRoot))
 })
 
-for (const file of ['crabpad-native.exe', 'app.cjs', 'assets.manifest.json', 'run.cmd', 'README.md']) {
+for (const file of ['crabkit-native.exe', 'app.cjs', 'assets.manifest.json', 'run.cmd', 'README.md']) {
   test(`candidate verification rejects corrupted ${file}`, t => {
     // C is the real finalizer product; only its verification is under test here.
     const f = clone(t, { candidate: true })
@@ -95,7 +95,7 @@ test('candidate verification rejects missing and unexpected files', t => {
   fs.writeFileSync(path.join(f.outDir, 'extra.txt'), 'unexpected')
   assert.throws(() => verifyStandaloneCandidate(f.outDir), /file set mismatch/)
   fs.unlinkSync(path.join(f.outDir, 'extra.txt'))
-  fs.unlinkSync(path.join(f.outDir, 'crabpad-native.exe'))
+  fs.unlinkSync(path.join(f.outDir, 'crabkit-native.exe'))
   assert.throws(() => verifyStandaloneCandidate(f.outDir), /file set mismatch/)
 })
 
@@ -142,10 +142,10 @@ test('candidate completion has no fallible verification after removing its incom
 test('candidate launcher preserves exclamation marks with inherited delayed expansion', { skip: process.platform !== 'win32' }, t => {
   const f = clone(t)
   const selected = path.resolve(process.env.CARGO_TARGET_DIR || path.join(root, 'target'))
-  fs.copyFileSync(path.join(selected, 'release/crabpad-native.exe'), f.runtime)
+  fs.copyFileSync(path.join(selected, 'release/crabkit-native.exe'), f.runtime)
   const { captureCargo, writeDistribution } = require('../../licenses/license-materials.cjs')
   const cargoDirectory = path.join(f.projectRoot, 'native/replaced-runtime-licenses')
-  captureCargo({ packages: [{ name: 'crabpad-runtime', version: '0.0.0', license: null,
+  captureCargo({ packages: [{ name: 'crabkit-runtime', version: '0.0.0', license: null,
     manifest: path.join(root, 'Cargo.toml'), licenseFiles: [] }], runtime: f.runtime, directory: cargoDirectory })
   fs.rmSync(path.join(f.source, 'third-party'), { recursive: true })
   writeDistribution({ source: f.source, runtime: f.runtime, cargoDirectory, buildId: 'test-generation', javascript: [] })
@@ -155,7 +155,7 @@ test('candidate launcher preserves exclamation marks with inherited delayed expa
   // reach the same executable and pass the same root, not start a GUI in this test.
   fs.unlinkSync(path.join(f.outDir, 'app.cjs'))
   const options = { cwd: f.outDir, windowsHide: true, encoding: 'utf8', timeout: 120000 }
-  const direct = spawnSync(path.join(f.outDir, 'crabpad-native.exe'), ['--root', f.outDir], options)
+  const direct = spawnSync(path.join(f.outDir, 'crabkit-native.exe'), ['--root', f.outDir], options)
   assert.ifError(direct.error)
   assert.notEqual(direct.status, 0)
   assert.match(`${direct.stdout}${direct.stderr}`, /native: FAIL/)
@@ -264,7 +264,7 @@ test('candidate detects copied runtime corruption and retains incomplete output'
   const f = clone(t), copy = fs.copyFileSync
   t.mock.method(fs, 'copyFileSync', (from, to, flags) => {
     copy(from, to, flags)
-    if (to === path.join(f.outDir, 'crabpad-native.exe')) fs.appendFileSync(to, 'tampered copy')
+    if (to === path.join(f.outDir, 'crabkit-native.exe')) fs.appendFileSync(to, 'tampered copy')
   })
   assert.throws(() => packageStandalone(f), /hash mismatch/)
   assert.match(fs.readFileSync(path.join(f.outDir, 'INCOMPLETE.txt'), 'utf8'), /FAILED/)

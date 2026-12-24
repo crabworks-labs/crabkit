@@ -32,7 +32,7 @@ function offscreenProject(t) {
   const out = fs.mkdtempSync(path.join(starter.out, 'case-'))
   const { project, entryFile } = starter
   t.diagnostic(`Offscreen image evidence=${out}`)
-  const env = { ...process.env, CRABPAD_NODE_MODULES: path.join(root, 'node_modules') }
+  const env = { ...process.env, CRABKIT_NODE_MODULES: path.join(root, 'node_modules') }
   const invoke = (label, exe, args) => {
     const run = args.includes('--shot') ? runGpuSync : spawnSync
     const result = run(exe, args, {
@@ -66,7 +66,7 @@ const source = computed(() => 'data:image/svg+xml,' + encodeURIComponent('<svg w
   const generations = fs.readdirSync(path.join(f.project, 'target/build'))
   assert.equal(generations.length, 1)
   const png = path.join(f.out, 'unsettled.png')
-  const shot = f.invoke('shot', path.join(f.project, 'native/crabpad-native.exe'), ['--root', path.join(f.project, 'target/build', generations[0]), '--shot', png])
+  const shot = f.invoke('shot', path.join(f.project, 'native/crabkit-native.exe'), ['--root', path.join(f.project, 'target/build', generations[0]), '--shot', png])
   assert.notEqual(shot.status, 0)
   assert.match(`${shot.stdout}${shot.stderr}`, /image callbacks did not settle after 8 decode rounds/)
   assert.equal(fs.existsSync(png), false, 'failed settlement cannot leave a successful-looking PNG')
@@ -90,7 +90,7 @@ const loaded = event => {
   assert.equal(built.status, 0, built.stderr || built.stdout)
   const generation = fs.readFileSync(path.join(f.project, 'target/current.txt'), 'utf8').trim()
   const png = path.join(f.out, 'settled.png')
-  const shot = f.invoke('shot', path.join(f.project, 'native/crabpad-native.exe'), ['--root', path.join(f.project, 'target/build', generation), '--shot', png])
+  const shot = f.invoke('shot', path.join(f.project, 'native/crabkit-native.exe'), ['--root', path.join(f.project, 'target/build', generation), '--shot', png])
   assert.equal(shot.status, 0, shot.stderr || shot.stdout)
   const image = require('../../reference/png.cjs').decodePng(png)
   for (const [label, x, y] of [['fallback image', 40, 40], ['load metadata callback', 40, 100]]) {
@@ -101,7 +101,7 @@ const loaded = event => {
 
 test('JPEG orientation reaches ordinary Vue load metadata and the offscreen image', t => {
   const f = offscreenProject(t)
-  const jpeg = Buffer.from(fs.readFileSync(path.join(root, 'crates/crabpad-runtime/tests/fixtures/jpeg-orientation.base64'), 'utf8').trim(), 'base64')
+  const jpeg = Buffer.from(fs.readFileSync(path.join(root, 'crates/crabkit-runtime/tests/fixtures/jpeg-orientation.base64'), 'utf8').trim(), 'base64')
   const tiff = Buffer.from('49492a0008000000010012010300010000000600000000000000', 'hex')
   const segment = Buffer.alloc(10 + tiff.length)
   segment.writeUInt16BE(0xffe1)
@@ -120,7 +120,7 @@ const load = event => { done.value = event.target.complete && event.target.natur
   assert.equal(built.status, 0, built.stderr || built.stdout)
   const generation = fs.readFileSync(path.join(f.project, 'target/current.txt'), 'utf8').trim()
   const png = path.join(f.out, 'orientation.png')
-  const shot = f.invoke('shot', path.join(f.project, 'native/crabpad-native.exe'), ['--root', path.join(f.project, 'target/build', generation), '--shot', png])
+  const shot = f.invoke('shot', path.join(f.project, 'native/crabkit-native.exe'), ['--root', path.join(f.project, 'target/build', generation), '--shot', png])
   assert.equal(shot.status, 0, shot.stderr || shot.stdout)
   const image = require('../../reference/png.cjs').decodePng(png)
   const pixel = (x, y) => [...image.px.subarray((y * image.w + x) * image.ch, (y * image.w + x) * image.ch + 3)]
@@ -153,7 +153,7 @@ test('actual Vue image events traverse decoding, QuickJS, source changes and unm
   assert.equal(Object.keys(built.metafile.inputs).some(file => /@vue[\\/]runtime-dom|editor-shim|stores[\\/]documents/.test(file)), false)
   const target = cargoTestTarget('runtime')
   const env = { ...process.env, CARGO_TARGET_DIR: target, TEMP: tmp, TMP: tmp }
-  const compile = spawnSync('cargo', ['build', '--offline', '--locked', '--release', '-p', 'crabpad-runtime', '--example', 'image-events'], {
+  const compile = spawnSync('cargo', ['build', '--offline', '--locked', '--release', '-p', 'crabkit-runtime', '--example', 'image-events'], {
     cwd: root, env, encoding: 'utf8', timeout: 600000,
   })
   fs.writeFileSync(path.join(out, 'compile.log'), `${compile.stdout || ''}${compile.stderr || ''}`)

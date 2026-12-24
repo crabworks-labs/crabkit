@@ -1,7 +1,7 @@
-// Naive UI 样式烘焙：复用 SDK 自身的 crabpad-stylec，将 SSR CSS 编成原生组件规则表。
-// 默认更新 crates/crabpad-runtime/src/vline/native-naive.tbl；
+// Naive UI 样式烘焙：复用 SDK 自身的 crabkit-stylec，将 SSR CSS 编成原生组件规则表。
+// 默认更新 crates/crabkit-runtime/src/vline/native-naive.tbl；
 // 显式 --out-root 保留隔离产物的 crates/... 布局，不写回在场表。
-// 用法：node tools/vue-nativec/extract-naive.mjs [sdkRoot] [--out-root <目录>] [--stylec <crabpad-stylec>]
+// 用法：node tools/vue-nativec/extract-naive.mjs [sdkRoot] [--out-root <目录>] [--stylec <crabkit-stylec>]
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -26,14 +26,14 @@ for (let i = 2; i < process.argv.length; i++) {
   }
 }
 const sdkRoot = path.resolve(positional[0] || defaultSdkRoot)
-const separateOutput = Boolean(options['--out-root'] || process.env.CRABPAD_OUT_ROOT)
-const outRoot = path.resolve(options['--out-root'] || process.env.CRABPAD_OUT_ROOT || sdkRoot)
+const separateOutput = Boolean(options['--out-root'] || process.env.CRABKIT_OUT_ROOT)
+const outRoot = path.resolve(options['--out-root'] || process.env.CRABKIT_OUT_ROOT || sdkRoot)
 const target = path.resolve(sdkRoot, process.env.CARGO_TARGET_DIR || 'target')
 const projectTemp = path.join(target, 'tmp')
-const exeName = process.platform === 'win32' ? 'crabpad-stylec.exe' : 'crabpad-stylec'
+const exeName = process.platform === 'win32' ? 'crabkit-stylec.exe' : 'crabkit-stylec'
 const stylec = path.resolve(options['--stylec'] || path.join(target, 'release', exeName))
 const naiveCandidates = [
-  process.env.CRABPAD_NAIVE_ROOT,
+  process.env.CRABKIT_NAIVE_ROOT,
   path.join(sdkRoot, 'node_modules', 'naive-ui'),
 ].filter(Boolean)
 const naiveRoot = naiveCandidates.find(dir => fs.existsSync(dir)) || path.join(sdkRoot, 'node_modules', 'naive-ui')
@@ -108,14 +108,14 @@ const GLUE = [
 ]
 
 if (!fs.existsSync(naiveRoot)) {
-  console.error(`找不到 naive-ui: ${naiveRoot}\n请在 SDK 根目录安装依赖或通过 CRABPAD_NAIVE_ROOT 指定路径`)
+  console.error(`找不到 naive-ui: ${naiveRoot}\n请在 SDK 根目录安装依赖或通过 CRABKIT_NAIVE_ROOT 指定路径`)
   process.exit(2)
 }
 const naiveVersion = JSON.parse(fs.readFileSync(path.join(naiveRoot, 'package.json'), 'utf8')).version
 
 // 属性认名直接来自运行时 apply/part 函数，不另养一份名单。
 function rustKnownProps() {
-  const root = path.join(sdkRoot, 'crates', 'crabpad-runtime', 'src', 'vline')
+  const root = path.join(sdkRoot, 'crates', 'crabkit-runtime', 'src', 'vline')
   const style = fs.readFileSync(path.join(root, 'style.rs'), 'utf8')
   const timing = fs.readFileSync(path.join(root, 'animation.rs'), 'utf8')
   function method(src, anchor, after = 0) {
@@ -148,10 +148,10 @@ const adapter = (sink) => ({
   context: { ids: new Set(), styles: [] },
 })
 
-// SDK 自身 Rust CSS 编译器（crabpad-stylec --parse-json）；输入与中间日志落在选定 target/tmp。
+// SDK 自身 Rust CSS 编译器（crabkit-stylec --parse-json）；输入与中间日志落在选定 target/tmp。
 function parseComponentsWithRust(components) {
   if (!fs.existsSync(stylec) || !fs.statSync(stylec).isFile()) {
-    throw new Error(`找不到 Rust CSS 编译器: ${stylec}；先构建 release crabpad-stylec`)
+    throw new Error(`找不到 Rust CSS 编译器: ${stylec}；先构建 release crabkit-stylec`)
   }
   const tmp = projectTemp
   fs.mkdirSync(tmp, { recursive: true })
@@ -331,7 +331,7 @@ out += `# chain 段: comb,tag,id,classes,pseudos,pseudoElements,attrs；段间 |
 out += `# 值里的 var(--n-*) 由运行时**元素级**变量级联求值（组件根 inline cssVars）\n`
 for (const table of keyframes) out += table
 for (const r of rules) out += (r.table ?? r.fields.join('\t')) + '\n'
-const TBL = path.join(outRoot, 'crates', 'crabpad-runtime', 'src', 'vline', 'native-naive.tbl')
+const TBL = path.join(outRoot, 'crates', 'crabkit-runtime', 'src', 'vline', 'native-naive.tbl')
 fs.mkdirSync(path.dirname(TBL), { recursive: true })
 fs.writeFileSync(TBL, out, 'utf8')
 

@@ -41,9 +41,9 @@ const DERIVED = Object.freeze([['cargoJobs', 8, 8, 16], ['rustTestThreads', 5, 1
 // 并发是机器推导的结果，不是唯一的来源：内存吃紧的机器用环境变量把 worker 数压下来，
 // 免得一开编就撞进 4096 MiB 安全余量（内存余量本身不允许被配置改小）。
 const ENV_OVERRIDES = Object.freeze({
-  cargoJobs: 'CRABPAD_CARGO_JOBS',
-  rustTestThreads: 'CRABPAD_RUST_TEST_THREADS',
-  nodeTestWorkers: 'CRABPAD_NODE_TEST_WORKERS',
+  cargoJobs: 'CRABKIT_CARGO_JOBS',
+  rustTestThreads: 'CRABKIT_RUST_TEST_THREADS',
+  nodeTestWorkers: 'CRABKIT_NODE_TEST_WORKERS',
 })
 
 function detectMachine() {

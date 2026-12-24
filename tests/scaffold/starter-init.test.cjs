@@ -13,7 +13,7 @@ function api() {
 
 test('starter run propagates the runtime close status, signal and spawn error without opening a window', t => {
   const { spawnSync } = require('node:child_process')
-  const project = require('../helpers/cargo-target.cjs').ownedScratch(t, 'crabpad-run-')
+  const project = require('../helpers/cargo-target.cjs').ownedScratch(t, 'crabkit-run-')
   fs.mkdirSync(path.join(project, 'native'))
   fs.mkdirSync(path.join(project, 'target'))
   fs.mkdirSync(path.join(project, 'native/project'))
@@ -23,7 +23,7 @@ test('starter run propagates the runtime close status, signal and spawn error wi
   const script = `
     const cp=require('node:child_process'), spawn=cp.spawn, mode=process.argv[1]
     cp.spawn=(file, args, options)=>{
-      require('node:assert/strict').equal(file,require('node:path').resolve('native/crabpad-native.exe'))
+      require('node:assert/strict').equal(file,require('node:path').resolve('native/crabkit-native.exe'))
       if (mode==='missing') return spawn(file, [], {windowsHide:true})
       if (mode==='signal') {
         const child=new (require('node:events').EventEmitter)()
@@ -48,9 +48,9 @@ test('starter init: creates an author-only project in a new Chinese/space direct
   const pkg = JSON.parse(fs.readFileSync(path.join(directory, 'package.json'), 'utf8'))
   assert.deepEqual(Object.keys(pkg.scripts).sort(), ['build', 'dev', 'package', 'run', 'test'])
   assert.equal(pkg.dependencies.vue, '3.5.42')
-  assert.ok(fs.existsSync(path.join(directory, 'src/crabpad.vue')))
-  assert.doesNotMatch(fs.readFileSync(path.join(directory, 'src/crabpad.vue'), 'utf8'), /documents|meeting|EditorHost/)
-  assert.deepEqual(require(path.join(directory, 'crabpad.config.cjs')).entry, 'src/crabpad.vue')
+  assert.ok(fs.existsSync(path.join(directory, 'src/App.vue')))
+  assert.doesNotMatch(fs.readFileSync(path.join(directory, 'src/App.vue'), 'utf8'), /documents|meeting|EditorHost/)
+  assert.deepEqual(require(path.join(directory, 'crabkit.config.cjs')).entry, 'src/App.vue')
   assert.equal(fs.existsSync(path.join(directory, 'native.config.json')), false,
     'runtime config is generated into each built generation')
   for (const name of ['framework-capabilities.json', 'css-capabilities.json']) {
@@ -66,12 +66,12 @@ test('starter init: respects the selected build target and never falls back to a
   try {
     const selected = path.join(parent, 'selected-target')
     fs.mkdirSync(path.join(selected, 'release'), { recursive: true })
-    const binaries = { 'crabpad-native.exe': 'synthetic-runtime-identity', 'crabpad-stylec.exe': 'synthetic-stylec-identity' }
+    const binaries = { 'crabkit-native.exe': 'synthetic-runtime-identity', 'crabkit-stylec.exe': 'synthetic-stylec-identity' }
     for (const [name, value] of Object.entries(binaries)) fs.writeFileSync(path.join(selected, 'release', name), value)
     process.env.CARGO_TARGET_DIR = selected
     const directory = path.join(parent, 'new-author')
     createScaffold(directory)
-    assert.equal(fs.existsSync(path.join(directory, 'native/crabpad-build.cjs')), false,
+    assert.equal(fs.existsSync(path.join(directory, 'native/crabkit-build.cjs')), false,
       'the repository build profile is not part of generated projects')
     const pipeline = 'build/build-pipeline.cjs'
     assert.deepEqual(fs.readFileSync(path.join(directory, 'native', pipeline)),

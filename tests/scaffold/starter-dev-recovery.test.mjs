@@ -37,7 +37,7 @@ test('correcting a live-only template error preserves the expanded detail and co
     const runtime = sandbox.VLINE
     runtime.mount('', '{}')
     const button = ops => Number(ops.split('\x1e').map(op => op.split('\x1f')).find(([op,, tag]) => op === 'c' && tag === 'button')[1])
-    return { runtime, button, tick: sandbox.__crabpadVue.nextTick }
+    return { runtime, button, tick: sandbox.__crabkitVue.nextTick }
   }
   const bad = revision(source('{{ item.label }}'))
   const fixed = revision(source('Repaired: {{ count }}'))

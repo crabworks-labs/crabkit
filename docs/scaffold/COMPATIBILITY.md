@@ -8,7 +8,7 @@
 
 - **运行时不依赖 Chrome、Chromium 或 WebView2。** 链路是 Vue runtime-core → 原生节点操作 → QuickJS → Rust/Taffy/cosmic-text → wgpu/winit。浏览器只用于开发期对照验证，不是安装或运行产品的前提。
 - **渲染内核不限定 Naive UI，但现成组件适配与样式提取明显面向 Naive UI。** 能渲染普通 Vue 组件，不等于任意 Web 组件库可直接替换。
-- 示例入口仍为 `examples/scaffold/App.vue`；SDK 的 `vue-native/components/native/index.ts`（构建别名 `crabpad-ui`）导出表中列出的十项源码 API（原八项加 AppNotificationProvider/useAppNotification），依赖 Vue 与原始 Naive UI 组件的运行时代码。独立 starter 默认使用 `src/crabpad.vue`，可在 `crabpad.config.cjs` 中选择项目内 `.vue` 或 `.js` 组件；未验证的内部别名不等于已支持；不启动业务服务。无 Chrome 依赖与无 JavaScript/组件库依赖是两回事。
+- 示例入口仍为 `examples/scaffold/App.vue`；SDK 的 `vue-native/components/native/index.ts`（构建别名 `crabkit-ui`）导出表中列出的十项源码 API（原八项加 AppNotificationProvider/useAppNotification），依赖 Vue 与原始 Naive UI 组件的运行时代码。独立 starter 默认使用 `src/App.vue`，可在 `crabkit.config.cjs` 中选择项目内 `.vue` 或 `.js` 组件；未验证的内部别名不等于已支持；不启动业务服务。无 Chrome 依赖与无 JavaScript/组件库依赖是两回事。
 - 独立 `init/dev/build/run/package`、外置样式和 Vue HMR 已有开发态实现与真实作者用例；不是只有点击的旧预览切片。完整输入、CSS 合成/动画、消息矩阵、许可/干净机器和轻量指标仍未形成完整验收。
 
 ## 已有作者链路
@@ -16,8 +16,8 @@
 ```text
 examples/scaffold/App.vue
   ├─ import { ref } from 'vue'
-  └─ import App* from 'crabpad-ui'
-       ↓ SFC + esbuild（crabpad/build/build-ui.cjs）
+  └─ import App* from 'crabkit-ui'
+       ↓ SFC + esbuild（crabkit/build/build-ui.cjs）
 target/bundles/旧 ui bundle（已退役）
        ↓ VlineApp::new_scene / VlineWindowApp
 QuickJS + Vue runtime-core
@@ -25,14 +25,14 @@ QuickJS + Vue runtime-core
 Rust 原生窗口
 ```
 
-上图是产品内预览，不是独立项目的默认入口。它的使用命令与静态样式重编顺序见 [README](README.md)。独立项目由 `export/create-scaffold.cjs` 生成，默认入口为 `src/crabpad.vue`，由 `crabpad.config.cjs` 选择 `.vue` 或 `.js` 组件；通过项目内 `native/cli.cjs` 执行 dev/build/run/package。bundle、作者样式、组件样式和清单作为同一 generation 落 `target/build/`，不要求每次 CSS 修改重编 Rust。模板/CSS 更新使用 Vue HMR，script/模块身份变化按明确的重挂载语义重置状态。
+上图是产品内预览，不是独立项目的默认入口。它的使用命令与静态样式重编顺序见 [README](README.md)。独立项目由 `export/create-scaffold.cjs` 生成，默认入口为 `src/App.vue`，由 `crabkit.config.cjs` 选择 `.vue` 或 `.js` 组件；通过项目内 `native/cli.cjs` 执行 dev/build/run/package。bundle、作者样式、组件样式和清单作为同一 generation 落 `target/build/`，不要求每次 CSS 修改重编 Rust。模板/CSS 更新使用 Vue HMR，script/模块身份变化按明确的重挂载语义重置状态。
 
 ## 哪些组件库能用
 
 | 来源 | 现状 | 接入前必须验证 |
 |---|---|---|
 | 自写 Vue 3 组件，使用已支持标签、CSS 与交互 | 已有真实渲染、响应式和点击回流 | 具体 CSS/DOM/输入/定时依赖；新增组件的实际行为与绘制 |
-| `crabpad-ui` 产品预览页十项导出 | AppButton、AppCard、AppSwitch、AppSelect、AppConfigProvider、appDarkTheme，加Message/Notification的Provider及use函数 | 通知已增加真实多位置/主题/DPI/动画/hover矩阵；完整消息/控件参数与独立starter的更大barrel不据此认证 |
+| `crabkit-ui` 产品预览页十项导出 | AppButton、AppCard、AppSwitch、AppSelect、AppConfigProvider、appDarkTheme，加Message/Notification的Provider及use函数 | 通知已增加真实多位置/主题/DPI/动画/hover矩阵；完整消息/控件参数与独立starter的更大barrel不据此认证 |
 | Naive UI 其他组件 | 不能仅补 export 就宣布支持 | 深路径解析、CSS 提取清单、Transition 钩子、定时器、焦点、滚动、Teleport 与 DOM 操作 |
 | Element Plus、Ant Design Vue、其他 Vue 组件库 | 没有完成适配与验收 | DOM 查询/事件委托、运行时 CSS 注入、弹层定位、CSS 子集、焦点与键盘链路；可能需要库专用适配 |
 | Headless Vue 组件 | 无外观不代表无 DOM 依赖 | focus trap、aria 状态、键盘导航、事件传播、Teleport、滚动锁 |
@@ -73,11 +73,11 @@ Rust 原生窗口
 
 实现定位：
 
-- `crates/crabpad-runtime/src/vline/style.rs::Style::apply`：属性解析与认名空分支。
-- `crates/crabpad-stylec/src/css.rs` 与 `table.rs::keyframe_rows`：规则提取、关键帧主体与定义边界编码。
-- `crates/crabpad-runtime/src/vline/paint.rs::{paint_frame,walk_inner}`：上下文、alpha、clip、阴影路径。
-- `crates/crabpad-runtime/src/render/quad.wgsl`：阴影 coverage 与 SDF 衰减。
-- `crates/crabpad-runtime/src/vline/layout.rs`：frame/flow 的命中顺序与裁剪传播。
+- `crates/crabkit-runtime/src/vline/style.rs::Style::apply`：属性解析与认名空分支。
+- `crates/crabkit-stylec/src/css.rs` 与 `table.rs::keyframe_rows`：规则提取、关键帧主体与定义边界编码。
+- `crates/crabkit-runtime/src/vline/paint.rs::{paint_frame,walk_inner}`：上下文、alpha、clip、阴影路径。
+- `crates/crabkit-runtime/src/render/quad.wgsl`：阴影 coverage 与 SDF 衰减。
+- `crates/crabkit-runtime/src/vline/layout.rs`：frame/flow 的命中顺序与裁剪传播。
 
 有界布局矩阵、DPI 缺测和历史记录见 [CSS-SUPPORT](CSS-SUPPORT.md)。其中原生 102 组合通过与浏览器只取得部分 DPR 的结果必须分开陈述。
 
@@ -207,7 +207,7 @@ Rust 原生窗口
 
 该合同与示例见 [README 的延时回调章节](README.md#延时回调与帧回调)。**真实 timer 不等于 CSS 动画或公开消息 API 已完成。** 后续消息生命周期回归已直接挂载真实 Naive Provider/useMessage：普通按钮调用、独立到期、手动关闭、空容器/记录清理，以及 Provider 子树卸载不误取消其他组件定时器均有行为测试；不是 mock 消息实现。
 
-生命周期批次补两处已有适配：平台单项 `Transition` 复用 `BaseTransition` 的 JS 生命周期；`nativeVuePlugin` 在构建时为 `MessageEnvironment` 注入卸载取消，原安装包不变，依赖源码锚点缺失/重复时拒编。测试夹具位于 `tests/fixtures/message-lifecycle.js` 与 `crates/crabpad-runtime/examples/message-lifecycle.rs`，Node 与真实 QuickJS 宿主消费同一作者组件。后续展示批次增加两个公开别名、页内消息按钮与真实 message 样式提取（28模块，message 33规则）；展示/关闭/命中必须另由当批原生像素与活窗验证，不能外推全部Naive消息功能。
+生命周期批次补两处已有适配：平台单项 `Transition` 复用 `BaseTransition` 的 JS 生命周期；`nativeVuePlugin` 在构建时为 `MessageEnvironment` 注入卸载取消，原安装包不变，依赖源码锚点缺失/重复时拒编。测试夹具位于 `tests/fixtures/message-lifecycle.js` 与 `crates/crabkit-runtime/examples/message-lifecycle.rs`，Node 与真实 QuickJS 宿主消费同一作者组件。后续展示批次增加两个公开别名、页内消息按钮与真实 message 样式提取（28模块，message 33规则）；展示/关闭/命中必须另由当批原生像素与活窗验证，不能外推全部Naive消息功能。
 
 消息生命周期批次最终为 Rust 695/0/1、主程序11/11、UI232/232、tools186/186、原生16/16、窗口7/7及已有scaffold活窗56/56；后两者仅是共享适配的回归，不是消息视觉证据。136份校验归档及红绿/审查记录已随 2026-11-19 文档整理清理。
 
@@ -221,7 +221,7 @@ Rust 原生窗口
 
 ## 独立轻量脚手架当前状态
 
-1. **共享源码已物理迁出。** 通用实现由 `crabpad-runtime` / `crabpad-stylec` 持有一份权威源码，产品薄适配复用；2026-11-13文本/定位批次最新运行时库313、原生入口69、51集成目标319项全部通过。脱仓构建与产品完整回归仍须用最终同代产物复验。
+1. **共享源码已物理迁出。** 通用实现由 `crabkit-runtime` / `crabkit-stylec` 持有一份权威源码，产品薄适配复用；2026-11-13文本/定位批次最新运行时库313、原生入口69、51集成目标319项全部通过。脱仓构建与产品完整回归仍须用最终同代产物复验。
 2. **作者开发闭环已有实现。** 新目录初始化、固定依赖版本、独立 build/run/package、模板/CSS HMR、script 重挂载和编译错误恢复均有真实构建/QuickJS/活窗开发态证据。发行包仍是本地候选，不是已认证分发。
 3. **输入是有界实现，不是完整 DOM。** Unicode/grapheme、键盘、IME 状态、焦点、指针捕获与事件传播有定向回归。UTF-16选区请求现已消费、合法边界归一并回传；非法/未聚焦/组合期间请求、鼠标与键盘选区回显均有宿主锁，不再把历史安全钩子阻塞描述成当前缺口。活窗单击曾复现按下/聚焦后被取消，系统键盘/IME与完整输入验收仍需实测。
 4. **渲染回归仍需逐面收口。** 新全局 preflight、字体继承、实线 outline 与独立宿主 :active 已有定向回归及复审。累积坐标舍入已修复会议设置正文/页脚 1px 重叠，新封印产品三套截图通过（产品47帧/fails=0、V线2/2、组件6/6）。有界组透明度、二维变换、阴影、动画与通知已有上文逐批证据，仍不外推完整CSS、任意组件内容或活窗/性能认证。
@@ -246,7 +246,7 @@ HTML 与 svg 根改为真正的离屏组，不再逐项乘祖先 alpha；保留 
 
 同一份普通 Vue 组件与同一 generation，用归档旧 runtime 和新 runtime 分别出图：旧程序在重叠、父背景、嵌套三项颜色断言失败，新程序 **9/9**；官方 Browser Use 的真实 DPR1 同源页面也 **9/9**。活窗初始四例由当前助手直接看图，后来窗口最小化，未强行恢复做点击，最终通过系统关闭控件正常退出。最早命名 `opacity-before.png` 的图实际已使用新实现，明确不作红样。
 
-本批完整闸门仍 **15/18**：产品 **47 帧 fails=0 / V线2/2 / 组件6/6**，工具 **428/430**。一个 integration Cargo 仍共用父 target，改写了 `crabpad-native.exe`；另一个 watcher 协议负控遇到 startup timeout。脱仓原始日志仍为 runtime289通过、native58通过/选区1失败，哈希断言遮住了 child 失败，不代表选区已修复。两个真实浏览器导入闸门仍缺采集。
+本批完整闸门仍 **15/18**：产品 **47 帧 fails=0 / V线2/2 / 组件6/6**，工具 **428/430**。一个 integration Cargo 仍共用父 target，改写了 `crabkit-native.exe`；另一个 watcher 协议负控遇到 startup timeout。脱仓原始日志仍为 runtime289通过、native58通过/选区1失败，哈希断言遮住了 child 失败，不代表选区已修复。两个真实浏览器导入闸门仍缺采集。
 
 独立 Spec/Quality 均要求修复：分数 clip 与向外取整 scissor 不同源、clean upload 仍扫全部 glyph、实际纹理格式未计入64MiB预算，以及深度/组数边界测试缺区分力。r6 正在处理，SVG 内部 g/innerHTML 仍是独立功能缺口。新图还暴露方盒 positive-spread 外阴影被画圆，不能拿组透明度通过替代阴影形状正确。冻结 r5 证据（299文件、0哈希差异）已随 2026-11-19 文档整理清理；不是完整SDK或clean release认证。
 
@@ -265,7 +265,7 @@ HTML 与 svg 根改为真正的离屏组，不再逐项乘祖先 alpha；保留 
 
 ## 组件库/API 声明（2026-11-15）
 
-框架条目不等于组件库的全量兼容。文档化的脚手架公开 API 由 `crabpad-ui` 别名（构建指向 `vue-native/components/native/index.ts`）固定为以下十项；它们都标为 `targeted`，表示仓库本地 Naive 派生适配面，而不是通用 Naive UI。表中的证据只认证列出的场景和参数，未覆盖的 props、slots、组件方法及深路径不自动继承结论。
+框架条目不等于组件库的全量兼容。文档化的脚手架公开 API 由 `crabkit-ui` 别名（构建指向 `vue-native/components/native/index.ts`）固定为以下十项；它们都标为 `targeted`，表示仓库本地 Naive 派生适配面，而不是通用 Naive UI。表中的证据只认证列出的场景和参数，未覆盖的 props、slots、组件方法及深路径不自动继承结论。
 
 | 公开 API | 适配范围 | 直接证据 |
 |---|---|---|
@@ -275,7 +275,7 @@ HTML 与 svg 根改为真正的离屏组，不再逐项乘祖先 alpha；保留 
 | `AppMessageProvider` / `useAppMessage` | fixed top-right 消息的调用、自动/手动关闭、卸载清理与错误诊断子集 | `tests/compiler/ui-build-message-provider.test.cjs`、`tests/compiler/ui-build-message-lifecycle.test.cjs` |
 | `AppNotificationProvider` / `useAppNotification` | placement、堆叠、更新、hover、关闭和滚动容器的已测子集 | `tests/compiler/ui-build-notification-lifecycle.test.cjs`、`tests/runtime/notification.test.cjs` |
 
-`vue-native/components/native/index.ts` 还包含更深的原生组件出口（例如 Input、Modal、Slider、Table、Dropdown）；这些不是 `crabpad-ui` 声明面里的脚手架公开 API，除非单独加入声明与直接证据，否则按未认证处理。固定的五个 Naive/通知场景不能代表组件库整体兼容。
+`vue-native/components/native/index.ts` 还包含更深的原生组件出口（例如 Input、Modal、Slider、Table、Dropdown）；这些不是 `crabkit-ui` 声明面里的脚手架公开 API，除非单独加入声明与直接证据，否则按未认证处理。固定的五个 Naive/通知场景不能代表组件库整体兼容。
 
 ## 判据必须对应目标
 

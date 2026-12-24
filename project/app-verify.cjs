@@ -73,7 +73,7 @@ function writeLog(file, lines) {
 
 function writeVerdict(app, directory, { buildId, gates, failures, elapsedMs, deadlineMs }) {
   const lines = [
-    `# CrabPad verify verdict`,
+    `# CrabKit verify verdict`,
     `application: ${app.root}`,
     `build: ${buildId || 'unknown'}`,
     `finished: ${new Date().toISOString()}`,

@@ -1,6 +1,6 @@
 # 原生渲染与桌面运行时关键不变量（Engine Invariants）
 
-本文档沉淀 `crabpad-runtime`、`crabpad-stylec` 与 `vue-native` 在演进中验证确立的技术不变量。修改渲染、布局、输入或组件适配层前请先核对本表。
+本文档沉淀 `crabkit-runtime`、`crabkit-stylec` 与 `vue-native` 在演进中验证确立的技术不变量。修改渲染、布局、输入或组件适配层前请先核对本表。
 
 ## 1. 样式解析、布局测量与绘制同源
 

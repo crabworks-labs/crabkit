@@ -46,7 +46,7 @@ class NativeProject {
     // starter owns <root>/native. nodeModules may be declared by the application config because
     // a monorepo layout keeps the author dependencies under ui/.
     this.native = path.resolve(settings.nativeDir || path.join(this.root, 'native'))
-    this.nodeModules = path.resolve(settings.nodeModules || process.env.CRABPAD_NODE_MODULES || path.join(this.root, 'node_modules'))
+    this.nodeModules = path.resolve(settings.nodeModules || process.env.CRABKIT_NODE_MODULES || path.join(this.root, 'node_modules'))
     // Build outputs always live under the selected target (CARGO_TARGET_DIR), never under a hard-coded
     // <root>/target: an application may redirect the whole tree, and every consumer reads current.txt.
     this.target = path.resolve(settings.targetDir || path.join(this.root, 'target'))
@@ -66,7 +66,7 @@ class NativeProject {
     const table = declarations.map(row => `#source\t${field(row.file)}\t${row.line}\t${row.column}\t${field(row.selector)}\n0\t,,,,,,\t${row.important ? '!' : ''}${field(row.property)}\t${field(row.value)}\n`).join('')
     const input = path.join(output, 'author-diagnostics.tbl')
     fs.writeFileSync(input, table, { flag: 'wx' })
-    const result = spawnSync(path.join(native, 'crabpad-native.exe'), ['--audit-css', input], {
+    const result = spawnSync(path.join(native, 'crabkit-native.exe'), ['--audit-css', input], {
       cwd: root, encoding: 'utf8', windowsHide: true, timeout: 120000, maxBuffer: 16 * 1024 * 1024,
     })
     fs.writeFileSync(path.join(output, 'css-audit.stdout.log'), result.stdout || '', { flag: 'wx' })
@@ -101,7 +101,7 @@ class NativeProject {
     console.error('dev: DIAGNOSTIC_ONLY NON_PACKAGEABLE generation=' + generation + '; no generated provenance or clearance is substituted')
     fs.mkdirSync(output, { recursive: true })
     const source = `let ops="c\\x1f1\\x1fROOT";globalThis.VLINE={mount(){return ""},take(){const value=ops;ops="";return value},diag(){return '{"error":"","warn":""}'},pumpTimers(){},timerWaitMs(){return "-1"},unmount(){return ""}};`
-    fs.writeFileSync(path.join(output, 'app.cjs'), `/*! crabpad-build-id: ${generation} */\n${source}`)
+    fs.writeFileSync(path.join(output, 'app.cjs'), `/*! crabkit-build-id: ${generation} */\n${source}`)
     fs.writeFileSync(path.join(output, 'author.tbl'), '')
     fs.writeFileSync(path.join(output, 'components.tbl'), '')
     fs.writeFileSync(path.join(output, 'build-id.txt'), `${generation}\n`)
@@ -167,11 +167,11 @@ class NativeProject {
       define: { 'process.env.NODE_ENV': JSON.stringify(dev ? 'development' : 'production'), __VUE_OPTIONS_API__: 'true', __VUE_PROD_DEVTOOLS__: 'false', __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: 'false' },
       minify: true, metafile: true, target: 'es2020', logLevel: 'silent',
       alias: { vue: plugins.NATIVE_VUE, '@css-render/vue3-ssr': plugins.CSSR_NATIVE,
-        'crabpad-ui': path.join(native, 'vue-native/components/native/index.ts'),
-        'crabpad-sdk/window': path.join(native, 'vue-native/runtime/window-api.js'),
-        'crabpad-sdk/shell': path.join(native, 'vue-native/components/index.js'),
-        'crabpad-sdk/host': path.join(native, 'vue-native/runtime/host-api.js'),
-        'crabpad-sdk/runtime': path.join(native, 'vue-native/runtime/starter-runtime.js') },
+        'crabkit-ui': path.join(native, 'vue-native/components/native/index.ts'),
+        'crabkit/window': path.join(native, 'vue-native/runtime/window-api.js'),
+        'crabkit/shell': path.join(native, 'vue-native/components/index.js'),
+        'crabkit/host': path.join(native, 'vue-native/runtime/host-api.js'),
+        'crabkit/runtime': path.join(native, 'vue-native/runtime/starter-runtime.js') },
       nodePaths: [modules], plugins: [plugins.createNativeVuePlugin({ readSource: sources.read }), plugins.naiveEsmPlugin,
         plugins.createVueSfcPlugin({ nativeDev: dev, readSource: sources.read }), sources.plugin],
     })
@@ -197,7 +197,7 @@ class NativeProject {
     const cssFile = path.join(output, 'author.css')
     fs.writeFileSync(cssFile, css)
     this.auditCss(output, declarations)
-    this.command(path.join(native, 'crabpad-stylec.exe'), [cssFile, path.join(output, 'author.tbl')])
+    this.command(path.join(native, 'crabkit-stylec.exe'), [cssFile, path.join(output, 'author.tbl')])
     checkGeneratedSources()
     fs.copyFileSync(componentFile, path.join(output, 'components.tbl'))
     const checkGeneratedCopies = () => {
@@ -210,7 +210,7 @@ class NativeProject {
     require('../build/copy-assets.cjs').copyAssetTree(path.join(native, 'fonts'), path.join(output, 'fonts'), { verified: true })
     fs.writeFileSync(path.join(output, 'build-id.txt'), `${generation}\n`)
     const bundle = path.join(output, 'app.cjs')
-    fs.writeFileSync(bundle, `/*! crabpad-build-id: ${generation} */\n${fs.readFileSync(bundle, 'utf8')}`)
+    fs.writeFileSync(bundle, `/*! crabkit-build-id: ${generation} */\n${fs.readFileSync(bundle, 'utf8')}`)
     const runtimeConfig = iconFile
       ? { ...config, window: { ...(config.window || {}), icon: 'window-icon.png' } }
       : config
@@ -229,7 +229,7 @@ class NativeProject {
       names.push('dev.json')
     }
     writeManifest(output, generation, names)
-    this.command(path.join(native, 'crabpad-native.exe'), ['--root', output, '--check'])
+    this.command(path.join(native, 'crabkit-native.exe'), ['--root', output, '--check'])
     checkGeneratedCopies()
     sources.verify([...inputs, configFile, ...generatedSources.keys()])
     fs.mkdirSync(target, { recursive: true })
@@ -250,7 +250,7 @@ class NativeProject {
   }
   run(directory = this.current(), dev = false) {
     const { root, native } = this
-    const child = spawn(path.join(native, 'crabpad-native.exe'), ['--root', directory, ...(dev ? ['--dev-pipe'] : [])], {
+    const child = spawn(path.join(native, 'crabkit-native.exe'), ['--root', directory, ...(dev ? ['--dev-pipe'] : [])], {
       cwd: root, stdio: [dev ? 'pipe' : 'inherit', 'inherit', 'inherit'], windowsHide: false,
     })
     if (dev) child.stdin.on('error', error => { console.error(`dev: pipe error: ${error.message}`); process.exitCode = 1 })
@@ -268,9 +268,9 @@ class NativeProject {
         resolveFrom: name => require.resolve(name, { paths: [path.join(this.nodeModules, 'naive-ui')] }) })]
     require('../licenses/license-materials.cjs').writeDistribution({ source,
       buildId: fs.readFileSync(path.join(source, 'build-id.txt'), 'utf8').trim(),
-      runtime: path.join(native, 'crabpad-native.exe'), cargoDirectory: path.join(native, 'cargo-licenses'), javascript })
+      runtime: path.join(native, 'crabkit-native.exe'), cargoDirectory: path.join(native, 'cargo-licenses'), javascript })
     const result = require('./scaffold-package.cjs').packageStandalone({
-      projectRoot: root, source, runtime: path.join(native, 'crabpad-native.exe'),
+      projectRoot: root, source, runtime: path.join(native, 'crabkit-native.exe'),
     })
     console.log(`package: CANDIDATE_ONLY ${result.directory} files=${result.files.length + 1} bytes=${result.payloadBytes}`)
     return result

@@ -111,7 +111,7 @@ if (!globalThis.KeyboardEvent) {
 // （userAgent 含 Node.js），保留真实现。
 if (!globalThis.navigator) {
   globalThis.navigator = {
-    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) CrabPad/1.0',
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) CrabKit/1.0',
     platform: 'Win32',
     language: 'zh-CN',
     languages: ['zh-CN', 'zh', 'en'],

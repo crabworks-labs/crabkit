@@ -5,7 +5,7 @@ const { spawnSync } = require('node:child_process')
 
 const root = path.resolve(__dirname, '../..')
 // Shared crates that have no business dependency may never reach the renderer.
-const domains = ['crabpad-assets', 'crabpad-audio']
+const domains = ['crabkit-assets', 'crabkit-audio']
 
 function graph() {
   const result = spawnSync('cargo', ['metadata', '--offline', '--locked', '--format-version', '1'], {
@@ -29,7 +29,7 @@ function assertDomainGraph(data, name) {
     seen.add(id)
     const item = packages.get(id)
     assert.ok(item, `missing resolved package: ${id}`)
-    assert.equal(/^(?:crabpad|crabpad-runtime|wgpu(?:-.*)?|winit|rquickjs(?:-.*)?)$/.test(item.name), false,
+    assert.equal(/^(?:crabkit|crabkit-runtime|wgpu(?:-.*)?|winit|rquickjs(?:-.*)?)$/.test(item.name), false,
       `${name} pulls host/rendering dependency: ${item.name}`)
     const node = nodes.get(id)
     assert.ok(node, `missing resolved node: ${item.name}`)
@@ -46,12 +46,12 @@ for (const name of domains) {
 
 test('shared dependency oracle rejects a real renderer edge even when the manifest remains valid', () => {
   const data = graph()
-  const assets = data.packages.find(item => item.name === 'crabpad-assets')
-  const renderer = data.packages.find(item => item.name === 'crabpad-runtime')
-  assert.ok(assets, 'missing independent shared crate: crabpad-assets')
+  const assets = data.packages.find(item => item.name === 'crabkit-assets')
+  const renderer = data.packages.find(item => item.name === 'crabkit-runtime')
+  assert.ok(assets, 'missing independent shared crate: crabkit-assets')
   assert.ok(renderer)
   data.resolve.nodes.find(item => item.id === assets.id).dependencies.push(renderer.id)
-  assert.throws(() => assertDomainGraph(data, 'crabpad-assets'), /pulls host\/rendering dependency: crabpad-runtime/)
+  assert.throws(() => assertDomainGraph(data, 'crabkit-assets'), /pulls host\/rendering dependency: crabkit-runtime/)
 })
 
 module.exports = { assertDomainGraph }

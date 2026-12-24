@@ -1,8 +1,8 @@
 {
-  "kind": "crabpad-framework-capabilities",
+  "kind": "crabkit-framework-capabilities",
   "schemaVersion": 1,
   "renderer": {
-    "id": "crabpad-vline",
+    "id": "crabkit-vline",
     "externalChrome": false
   },
   "frameworks": [

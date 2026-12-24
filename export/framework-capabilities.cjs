@@ -21,10 +21,10 @@ function nonEmptyString(value) {
 
 function validateFrameworkCapabilities(matrix) {
   if (!isRecord(matrix)) invalid('root must be an object')
-  if (matrix.kind !== 'crabpad-framework-capabilities') invalid('kind must be crabpad-framework-capabilities')
+  if (matrix.kind !== 'crabkit-framework-capabilities') invalid('kind must be crabkit-framework-capabilities')
   if (matrix.schemaVersion !== 1) invalid('schemaVersion must be 1')
-  if (!isRecord(matrix.renderer) || matrix.renderer.id !== 'crabpad-vline' || matrix.renderer.externalChrome !== false) {
-    invalid('renderer must declare crabpad-vline with externalChrome=false')
+  if (!isRecord(matrix.renderer) || matrix.renderer.id !== 'crabkit-vline' || matrix.renderer.externalChrome !== false) {
+    invalid('renderer must declare crabkit-vline with externalChrome=false')
   }
   if (!Array.isArray(matrix.frameworks)) invalid('frameworks must be an array')
 

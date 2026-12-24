@@ -7,7 +7,7 @@ const path = require('node:path')
 const root = require('../helpers/repository-root.cjs')
 
 test('SDK-generic modules live in SDK directories, not a retired profile directory', () => {
-  assert.equal(fs.existsSync(path.join(root, 'crabpad')), false, 'crabpad/ is retired')
+  assert.equal(fs.existsSync(path.join(root, 'crabkit')), false, 'crabkit/ is retired')
   for (const file of [
     'export/create-scaffold.cjs', 'project/scaffold-project.cjs', 'project/scaffold-package.cjs',
     'vue-native/runtime/starter-runtime.js', 'build/ui-build-plugins.cjs', 'testing/node-test-gate.cjs',

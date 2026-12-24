@@ -16,11 +16,11 @@ const one = "require('node:test')('one', () => {})"
 
 function fixture(t, files) {
   const parent = fs.realpathSync(testTempRoot(ROOT))
-  const dir = fs.mkdtempSync(path.join(parent, 'crabpad-receipts-'))
+  const dir = fs.mkdtempSync(path.join(parent, 'crabkit-receipts-'))
   t.after(async () => {
     assert.equal(fs.realpathSync(dir), dir)
     assert.equal(path.dirname(dir), parent)
-    assert.match(path.basename(dir), /^crabpad-receipts-.+$/)
+    assert.match(path.basename(dir), /^crabkit-receipts-.+$/)
     // Windows may still hold the worker's cwd just after a reporter startup error.
     await fs.promises.rm(dir, { recursive: true, maxRetries: 10, retryDelay: 50 })
   })
@@ -36,9 +36,9 @@ function options(cwd, journal) {
   // A nested CLI must not become the outer runner's worker, inherit its reporter
   // via NODE_OPTIONS, or write to the real gate's journal (including on Windows).
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) =>
-    !/^(?:NODE_.*|CRABPAD_NODE_TEST_JOURNAL|TEMP|TMP|TMPDIR)$/i.test(k)))
+    !/^(?:NODE_.*|CRABKIT_NODE_TEST_JOURNAL|TEMP|TMP|TMPDIR)$/i.test(k)))
   Object.assign(env, { TEMP: cwd, TMP: cwd, TMPDIR: cwd })
-  if (journal !== undefined) env.CRABPAD_NODE_TEST_JOURNAL = journal
+  if (journal !== undefined) env.CRABKIT_NODE_TEST_JOURNAL = journal
   return { cwd, env, timeout, killSignal: 'SIGKILL', windowsHide: true, encoding: 'utf8' }
 }
 
@@ -272,7 +272,7 @@ test('checkpoints call real fsync individually; a sync fault escapes and the jou
   const dir = fixture(t, {
     'one.test.cjs': one,
     'observe-sync.cjs': `if (!process.env.NODE_TEST_CONTEXT) {
-      const fs = require('node:fs'), journal = process.env.CRABPAD_NODE_TEST_JOURNAL
+      const fs = require('node:fs'), journal = process.env.CRABKIT_NODE_TEST_JOURNAL
       const trace = x => fs.appendFileSync(journal + '.trace', x + '\\n')
       const sync = fs.fsyncSync
       let fd
