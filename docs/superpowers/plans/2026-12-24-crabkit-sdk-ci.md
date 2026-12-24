@@ -10,7 +10,7 @@
 
 ## Global Constraints
 
-- Use `windows-latest`; job timeout is 30 minutes (cold dependency fetch plus the recent measured ~20-minute build stage).
+- Use `windows-latest`; job timeout is 60 minutes (cold dependency fetch, the recent ~21-minute build stage, and the complete standalone Node suite).
 - Support `push`, `pull_request`, and `workflow_dispatch` triggers.
 - Pin Node.js to `22.23.1` and Rust to `1.96.0`.
 - Run `npm ci`, `cargo fetch --locked --target x86_64-pc-windows-msvc`, `npm run build`, reuse the latest non-empty `target/release/deps/starter_hmr-*.exe` through `CRABKIT_WORKSPACE_HMR_EXE`, and `npm test` sequentially; no step may be skipped after a preceding failure. Reusing the already verified HMR test executable prevents standalone `npm test` from cold-compiling the same Cargo target again. The fetch only populates the fresh runner's Windows Cargo cache because the SDK build intentionally enforces offline mode; it must not modify `Cargo.lock`.
@@ -20,7 +20,7 @@
 - For the GPU tests on the GPU-less hosted runner, install the `vulkan-1.dll` shipped next to the discovered Chrome/Edge SwiftShader ICD into the ephemeral runner's `C:\Windows\System32\vulkan-1.dll`, set `VK_DRIVER_FILES`, `VK_ICD_FILENAMES`, and `PATH` only for CI, and run the read-only Vulkan device probe before compiling. Do not change the SDK's renderer backend selection or memory/offline guards, and do not skip any test. The evidence-backed rotated-glyph numeric tolerance adjustment and its strict chromatic guard are documented below.
 - Do not checkout the downstream business application, run application `verify` or Release, add cross-repository tokens/secrets, or add Cargo/npm dependencies in this stage.
 - All current CrabKit Phase A changes and the workflow must be committed and pushed only to `ci/phase-a-sdk-ci-20261224`; never push to `main`.
-- A failed or timed-out hosted run is not a pass and does not authorize starting the downstream application's CI stage or Phase B.
+- A failed or timed-out hosted run is not a pass and does not authorize starting the downstream application's CI stage or Phase B. The job timeout is 60 minutes; a timeout remains a failure.
 - Do not run `git commit` or `git push` outside the explicitly authorized temporary branch.
 
 ---
@@ -59,7 +59,7 @@ jobs:
   sdk:
     name: SDK build and tests
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       CRABKIT_CARGO_JOBS: "4"
       CRABKIT_RUST_TEST_THREADS: "4"
@@ -179,7 +179,7 @@ Expected order is checkout → Node setup → Rust setup → version report → 
 
 **CI portability corrections:** The first complete Node run exposed two tests whose assumptions did not match the hosted environment. `tests/build/shared-domain-graph.test.cjs` now passes `--filter-platform x86_64-pc-windows-msvc` to `cargo metadata`, so the offline Windows-target pre-fetch is sufficient; the traversal and renderer-edge rejection assertions remain unchanged. `tests/runtime/runtime-source-package.test.cjs` strips ANSI control sequences with Node's `stripVTControlCharacters` before parsing cargo's `Running ... (exe)` lines, because the Rust toolchain action sets `CARGO_TERM_COLOR=always`; a synthetic ANSI regression test covers this without skipping any enumeration or execution coverage.
 
-**Node worker scheduling correction:** The four-worker Node stage failed only `tests/runtime/fragment-layout.test.cjs` with `spawnSync cargo ETIMEDOUT` after its existing 180-second limit. The test runner shrinks each nested Cargo build to `floor(4 / 4) = 1` job under four Node workers, and concurrent tests share the target directory. Setting `CRABKIT_NODE_TEST_WORKERS=1` for `npm run build` restores its nested Cargo budget to 4 jobs. A subsequent timed-out standalone `npm test` log showed `crabkit-test-run ... workers=2 files=90` because `check/test.cjs` consumes `CRABKIT_TEST_WORKERS` (not `CRABKIT_NODE_TEST_WORKERS`); only 384 of 784 cases were emitted before the job's 30-minute deadline. The workflow now explicitly sets `CRABKIT_TEST_WORKERS=1`, `CARGO_BUILD_JOBS=4`, and `RUST_TEST_THREADS=4` on that step, matching the successful embedded SDK test runner's effective policy. No test assertion, timeout, memory guard, or offline gate is changed.
+**Node worker scheduling correction:** The four-worker Node stage failed only `tests/runtime/fragment-layout.test.cjs` with `spawnSync cargo ETIMEDOUT` after its existing 180-second limit. The test runner shrinks each nested Cargo build to `floor(4 / 4) = 1` job under four Node workers, and concurrent tests share the target directory. Setting `CRABKIT_NODE_TEST_WORKERS=1` for `npm run build` restores its nested Cargo budget to 4 jobs. A subsequent timed-out standalone `npm test` log showed `crabkit-test-run ... workers=2 files=90` because `check/test.cjs` consumes `CRABKIT_TEST_WORKERS` (not `CRABKIT_NODE_TEST_WORKERS`); only 384 of 784 cases were emitted before the job's 30-minute deadline. The workflow now explicitly sets `CRABKIT_TEST_WORKERS=1`, `CARGO_BUILD_JOBS=4`, and `RUST_TEST_THREADS=4` on that step, matching the successful embedded SDK test runner's effective policy. No test assertion, test timeout, memory guard, or offline gate is changed.
 
 ### Task 2: Audit and publish the approved temporary-branch payload
 
@@ -250,10 +250,10 @@ Expected: Node reports `v22.23.1`; Rust reports `rustc 1.96.0`; the job shows `n
 
 - [ ] **Step 3: Record the final run result without changing the guard or rerunning blindly.**
 
-Expected: only a successful run on the exact pushed SHA passes this CI task. A failure, memory-guard stop, or 30-minute timeout remains a failure; preserve its log evidence and stop before any downstream application CI or Phase B work.
+Expected: only a successful run on the exact pushed SHA passes this CI task. A failure, memory-guard stop, or 60-minute timeout remains a failure; preserve its log evidence and stop before any downstream application CI or Phase B work.
 
 ## Self-Review
 
-- Spec coverage: workflow file, CI Vulkan probe, three triggers, Windows runner, exact Node/Rust versions, 30-minute timeout, 4-worker Cargo/Rust settings and serial Node workers, sequential SwiftShader provisioning/probe/dependency installation/pre-fetch/build/test, unchanged 4096 MiB guard, no downstream application/cross-repository token/Release, temporary-branch-only push, and exact SHA/run verification are covered above.
+- Spec coverage: workflow file, CI Vulkan probe, three triggers, Windows runner, exact Node/Rust versions, 60-minute timeout, 4-worker Cargo/Rust settings and serial Node workers, sequential SwiftShader provisioning/probe/dependency installation/pre-fetch/build/HMR reuse/test, unchanged 4096 MiB guard, no downstream application/cross-repository token/Release, temporary-branch-only push, and exact SHA/run verification are covered above.
 - Placeholder scan: no TBD, TODO, or incomplete implementation instructions are present; commands and expected results are explicit.
 - Type/step consistency: the `sdk` job emits one run whose SHA is verified in Task 3; the three required environment variable names and the locked npm install/Cargo pre-fetch followed by build/test match the approved design.
