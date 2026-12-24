@@ -18,9 +18,9 @@
 - Set `CRABKIT_CARGO_JOBS=4`, `CRABKIT_RUST_TEST_THREADS=4`, and `CRABKIT_NODE_TEST_WORKERS=4` to use the public repository's standard 4-vCPU Windows runner; do not change the memory guard.
 - Keep the existing `4096 MiB` minimum-free-memory guard unchanged; do not skip tests or lower the threshold.
 - For the GPU tests on the GPU-less hosted runner, install the `vulkan-1.dll` shipped next to the discovered Chrome/Edge SwiftShader ICD into the ephemeral runner's `C:\Windows\System32\vulkan-1.dll`, set `VK_DRIVER_FILES`, `VK_ICD_FILENAMES`, and `PATH` only for CI, and run the read-only Vulkan device probe before compiling. Do not change the SDK's renderer backend selection or memory/offline guards, and do not skip any test. The evidence-backed rotated-glyph numeric tolerance adjustment and its strict chromatic guard are documented below.
-- Do not checkout CrabPad, run application `verify` or Release, add cross-repository tokens/secrets, or add Cargo/npm dependencies in this stage.
+- Do not checkout the downstream business application, run application `verify` or Release, add cross-repository tokens/secrets, or add Cargo/npm dependencies in this stage.
 - All current CrabKit Phase A changes and the workflow must be committed and pushed only to `ci/phase-a-sdk-ci-20261224`; never push to `main`.
-- A failed or timed-out hosted run is not a pass and does not authorize starting the CrabPad CI stage or Phase B.
+- A failed or timed-out hosted run is not a pass and does not authorize starting the downstream application's CI stage or Phase B.
 - Do not run `git commit` or `git push` outside the explicitly authorized temporary branch.
 
 ---
@@ -30,7 +30,7 @@
 - Create `.github/workflows/sdk-ci.yml`: the only executable CI configuration added in this plan.
 - Create `.github/scripts/verify-vulkan-adapter.py`: a read-only Python `ctypes` probe that creates a Vulkan instance and enumerates physical devices for the CI fail-fast check.
 - Create `docs/superpowers/plans/2026-12-24-crabkit-sdk-ci.md`: this implementation checklist and validation contract.
-- Include the existing, already-reviewed CrabKit Phase A worktree changes in the temporary-branch payload only after reviewing the complete path list; do not stage or modify the sibling CrabPad repository.
+- Include the existing, already-reviewed CrabKit Phase A worktree changes in the temporary-branch payload only after reviewing the complete path list; do not stage or modify the sibling downstream business application repository.
 
 ### Task 1: Add the CrabKit SDK workflow
 
@@ -149,7 +149,7 @@ git diff --cached --check
 git diff --cached -- .github/workflows/sdk-ci.yml
 ```
 
-Expected: only `.github/workflows/sdk-ci.yml` is staged at this point; `git diff --cached --check` exits 0; the diff contains exactly the YAML above and no CrabPad path, token, secret, Release, or application verification step.
+Expected: only `.github/workflows/sdk-ci.yml` is staged at this point; `git diff --cached --check` exits 0; the diff contains exactly the YAML above and no downstream application path, token, secret, Release, or application verification step.
 
 - [ ] **Step 3: Verify the workflow's command and resource-policy ordering from the diff.**
 
@@ -159,12 +159,14 @@ Expected order is checkout → Node setup → Rust setup → version report → 
 
 **SwiftShader affine oracle correction:** The hosted GPU suite then exposed only `crates/crabkit-runtime/tests/gpu/affine_contract.rs::affine_text_filter_matches_independent_premultiplied_bilinear_oracle_without_atlas_bleed`, with 64 channel mismatches (`16` antialiased edge pixels × RGBA) and `max_delta=2`. A local A/B with the same binary reproduced `±2/255` equal-channel differences only under SwiftShader; the Intel hardware adapter passed within `±1/255` (for example actual `137` versus oracle `135.18704` under SwiftShader, and actual `135` on hardware). The numeric tolerance is therefore `>2/255` instead of `>1/255`, and the test adds a per-pixel assertion that the white `H` premultiplied RGBA channels are exactly equal. A magenta `WWWW` atlas neighbor would make channels unequal and cause a much larger error, so bleed is still strictly rejected. Local results after the change: targeted test passed on hardware and SwiftShader; the complete GPU integration suite passed `128 passed; 0 failed` under SwiftShader. No renderer code, offline guard, or memory guard was changed.
 
+**CI portability corrections:** The first complete Node run exposed two tests whose assumptions did not match the hosted environment. `tests/build/shared-domain-graph.test.cjs` now passes `--filter-platform x86_64-pc-windows-msvc` to `cargo metadata`, so the offline Windows-target pre-fetch is sufficient; the traversal and renderer-edge rejection assertions remain unchanged. `tests/runtime/runtime-source-package.test.cjs` strips ANSI control sequences with Node's `stripVTControlCharacters` before parsing cargo's `Running ... (exe)` lines, because the Rust toolchain action sets `CARGO_TERM_COLOR=always`; a synthetic ANSI regression test covers this without skipping any enumeration or execution coverage.
+
 ### Task 2: Audit and publish the approved temporary-branch payload
 
 **Files:**
 - Include: all reviewed CrabKit Phase A source, test, configuration, documentation, rename, and deletion changes already present in the CrabKit working tree.
 - Include: `.github/workflows/sdk-ci.yml` and this plan.
-- Exclude: every file in the sibling CrabPad repository and any unrelated local artifact.
+- Exclude: every file in the sibling downstream business application repository and any unrelated local artifact.
 
 **Interfaces:**
 - Consumes: Task 1 workflow, the already-created branch `ci/phase-a-sdk-ci-20261224`, and current CrabKit Phase A worktree edits.
@@ -191,7 +193,7 @@ git diff --cached --name-status
 git diff --cached --stat
 ```
 
-Expected: `git diff --cached --check` exits 0; the staged list contains only the reviewed CrabKit Phase A changes, the approved design/plan/workflow documents, and corresponding CrabKit path renames/deletions. No CrabPad repository path is staged.
+Expected: `git diff --cached --check` exits 0; the staged list contains only the reviewed CrabKit Phase A changes, the approved design/plan/workflow documents, and corresponding CrabKit path renames/deletions. No downstream business application repository path is staged.
 
 - [ ] **Step 3: Commit the reviewed payload on the temporary branch.**
 
@@ -228,10 +230,10 @@ Expected: Node reports `v22.23.1`; Rust reports `rustc 1.96.0`; the job shows `n
 
 - [ ] **Step 3: Record the final run result without changing the guard or rerunning blindly.**
 
-Expected: only a successful run on the exact pushed SHA passes this CI task. A failure, memory-guard stop, or 20-minute timeout remains a failure; preserve its log evidence and stop before any CrabPad CI or Phase B work.
+Expected: only a successful run on the exact pushed SHA passes this CI task. A failure, memory-guard stop, or 30-minute timeout remains a failure; preserve its log evidence and stop before any downstream application CI or Phase B work.
 
 ## Self-Review
 
-- Spec coverage: workflow file, CI Vulkan probe, three triggers, Windows runner, exact Node/Rust versions, 30-minute timeout, 4-worker settings, sequential SwiftShader provisioning/probe/dependency installation/pre-fetch/build/test, unchanged 4096 MiB guard, no CrabPad/cross-repository token/Release, temporary-branch-only push, and exact SHA/run verification are covered above.
+- Spec coverage: workflow file, CI Vulkan probe, three triggers, Windows runner, exact Node/Rust versions, 30-minute timeout, 4-worker settings, sequential SwiftShader provisioning/probe/dependency installation/pre-fetch/build/test, unchanged 4096 MiB guard, no downstream application/cross-repository token/Release, temporary-branch-only push, and exact SHA/run verification are covered above.
 - Placeholder scan: no TBD, TODO, or incomplete implementation instructions are present; commands and expected results are explicit.
 - Type/step consistency: the `sdk` job emits one run whose SHA is verified in Task 3; the three required environment variable names and the locked npm install/Cargo pre-fetch followed by build/test match the approved design.

@@ -8,7 +8,7 @@ const root = path.resolve(__dirname, '../..')
 const domains = ['crabkit-assets', 'crabkit-audio']
 
 function graph() {
-  const result = spawnSync('cargo', ['metadata', '--offline', '--locked', '--format-version', '1'], {
+  const result = spawnSync('cargo', ['metadata', '--offline', '--locked', '--format-version', '1', '--filter-platform', 'x86_64-pc-windows-msvc'], {
     cwd: root, encoding: 'utf8', timeout: 120000, maxBuffer: 16 * 1024 * 1024,
   })
   assert.ifError(result.error)

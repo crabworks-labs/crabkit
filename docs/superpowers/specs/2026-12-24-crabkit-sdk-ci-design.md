@@ -2,7 +2,7 @@
 
 ## 状态
 
-用户已批准先实施 CrabKit-only 阶段。CrabPad 集成 workflow 不属于本阶段。
+用户已批准先实施 CrabKit-only 阶段。下游业务应用的集成 workflow 不属于本阶段。
 
 ## 目标
 
@@ -14,7 +14,7 @@
 - 新增 `.github/scripts/verify-vulkan-adapter.py`：CI 专用的只读 Vulkan 物理设备探针，不进入 SDK 产物或业务代码。
 - 支持 `push`、`pull_request` 与 `workflow_dispatch`，覆盖长期开发和手动重跑。
 - 首阶段的全部 CrabKit 当前改动与 workflow 只提交/推送到已创建的临时分支 `ci/phase-a-sdk-ci-20261224`；不得推送到 `main`。
-- 不 checkout CrabPad，不运行应用 verify 或 Release，也不配置跨仓 token。
+- 不 checkout 下游业务应用仓库，不运行应用 verify 或 Release，也不配置跨仓 token。
 
 ## 工作流
 
@@ -36,14 +36,19 @@
 - 本地用同一编译产物对照：SwiftShader 可复现 64 个通道偏差；切回 Intel 硬件适配器后同一测试通过且最大误差在 `±1/255` 内。例：同一像素 oracle 为 `135.18704`，SwiftShader 实际为 `137`，硬件实际为 `135`；采样邻点为 `[216,0,216,0]`，无洋红邻字形串入。因此这是软件光栅化的亚像素插值精度差异，不是图集串色或硬件渲染逻辑错误。
 - 该测试把数值容差从 `>1/255` 调整为 `>2/255`，同时新增逐像素断言：白色 `H` 的预乘 RGBA 四通道必须完全相等。若洋红邻字形 `WWWW` 串色，通道会不相等且误差远大于 `2/255`，仍会被严格拦截。未修改渲染器逻辑，未跳过测试，也未改变 SDK 离线/内存门禁。
 
+## CI 环境兼容性修正
+
+- `tests/build/shared-domain-graph.test.cjs` 的 `cargo metadata --offline --locked --format-version 1` 增加 `--filter-platform x86_64-pc-windows-msvc`。CI 只预取 Windows 目标依赖，旧调用却要求解析整个锁文件的全部平台包，因而尝试离线下载 Linux-only 的 `ab_glyph` 并失败；过滤后仍完整遍历 Windows 目标下 `crabkit-assets` 与 `crabkit-audio` 的全部依赖边并保留宿主/渲染依赖拒绝断言。本地以仅含 Windows 目标依赖的隔离 `CARGO_HOME` 验证 3 项测试通过。
+- `tests/runtime/runtime-source-package.test.cjs` 的 `runningBinaries(stderr)` 用 Node 内置 `stripVTControlCharacters` 去除 ANSI 控制序列后再解析 cargo 的 `Running ... (exe)` 行。Rust 工具链 action 在 GitHub runner 设置 `CARGO_TERM_COLOR=always`，带颜色的 stderr 会让旧正则匹配 0 行，误报 `summaries=28 running=0`。新增合成 ANSI 输出回归测试，保留全部枚举、覆盖率与子进程执行断言，不跳过测试。
+
 ## 验收
 
 - 对临时分支的 workflow run 显示 `npm run build`、`npm test` 均成功。
 - 检查 run 使用的分支及 commit SHA 与当前 CrabKit Phase A 工作树一致。
-- 任一内存熔断、超时或测试失败均视为未通过，不得进入 CrabPad CI 阶段。
+- 任一内存熔断、超时或测试失败均视为未通过，不得进入下游业务应用的 CI 阶段。
 
 ## 风险与边界
 
 - Windows runner 的可用内存会波动；提高并发可缩短编译与测试，但峰值内存也上升，不保证一定通过 4096 MiB 门槛。若原守卫检测到内存不足，仍按原行为停止，不降并发门槛或跳过测试。
 - GitHub workflow 是额外的 CI 配置，不新增 Cargo/npm 依赖；不修改 SDK 离线/内存门禁或跳过测试。除修正字体同源设置与取整几何比较外，仅依据上述硬件/SwiftShader 对照证据把旋转字形测试的数值容差从 `1/255` 调到 `2/255`，并以四通道严格防串色断言补偿，不改变渲染逻辑。
-- CrabKit 门禁通过后再单独处理 CrabPad workflow；该后续集成可能需要只读跨仓凭据，届时再配置。
+- CrabKit 门禁通过后再单独处理下游业务应用的 workflow；该后续集成可能需要只读跨仓凭据，届时再配置。

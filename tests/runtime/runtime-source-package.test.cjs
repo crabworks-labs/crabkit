@@ -5,6 +5,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 const crypto = require('node:crypto')
+const { stripVTControlCharacters } = require('node:util')
 
 const ROOT = path.resolve(__dirname, '../..')
 const CRATES = ['crabkit-assets', 'crabkit-runtime', 'crabkit-stylec', 'crabkit-audio']
@@ -31,7 +32,7 @@ function stem(exe) {
 }
 // cargo 按执行顺序把 `Running <kind> <path> (<exe>)` 打到 stderr；stdout 的逐二进制块与之间序对齐。
 function runningBinaries(stderr) {
-  return (stderr || '').split(/\r?\n/).flatMap(line => {
+  return stripVTControlCharacters(stderr || '').split(/\r?\n/).flatMap(line => {
     const match = line.match(/^\s+Running .*\(([^()]+?\.exe)\)/)
     return match ? [path.basename(match[1])] : []
   })
@@ -43,6 +44,12 @@ function listedByBinary(stdout, stderr) {
     exe, stem: stem(exe), listed: (blocks[index] || '').split(/\r?\n/).filter(line => line.endsWith(': test')).length,
   }))
 }
+
+test('cargo running-binary inventory ignores terminal color sequences', () => {
+  const stderr = '\x1b[1m     Running\x1b[0m unittests src\\lib.rs (target\\debug\\deps\\crabkit_runtime-abc123.exe)\n'
+  assert.deepEqual(runningBinaries(stderr), ['crabkit_runtime-abc123.exe'])
+})
+
 // `cargo test --no-run --message-format=json` 的 compiler-artifact（profile.test）把测试 exe 映射到
 // target.src_path，再经 metadata 得到包根（cargo 跑测试 exe 时 cwd=包根）。
 function testExecutables(stdout, metadata) {
