@@ -14,6 +14,7 @@
 - Support `push`, `pull_request`, and `workflow_dispatch` triggers.
 - Pin Node.js to `22.23.1` and Rust to `1.96.0`.
 - Run `npm ci`, `cargo fetch --locked`, `npm run build`, and `npm test` sequentially; no step may be skipped after a preceding failure. The fetch only populates the fresh runner's Cargo cache because the SDK build intentionally enforces offline mode; it must not modify `Cargo.lock`.
+- Set `CARGO_SOURCE_RSPROXY_SPARSE_REGISTRY: "sparse+https://index.crates.io/"` at job level because GitHub's runner cannot reach the repository-configured `rsproxy.cn` source; both the pre-fetch and offline build must use the same source so the cache resolves. Do not edit the repository's `.cargo/config.toml`.
 - Set `CRABKIT_CARGO_JOBS=1`, `CRABKIT_RUST_TEST_THREADS=1`, and `CRABKIT_NODE_TEST_WORKERS=1`.
 - Keep the existing `4096 MiB` minimum-free-memory guard unchanged; do not skip tests or lower the threshold.
 - Do not checkout CrabPad, run application `verify` or Release, add cross-repository tokens/secrets, or add Cargo/npm dependencies in this stage.
@@ -60,6 +61,7 @@ jobs:
       CRABKIT_CARGO_JOBS: "1"
       CRABKIT_RUST_TEST_THREADS: "1"
       CRABKIT_NODE_TEST_WORKERS: "1"
+      CARGO_SOURCE_RSPROXY_SPARSE_REGISTRY: "sparse+https://index.crates.io/"
     steps:
       - name: Checkout CrabKit
         uses: actions/checkout@v4
@@ -108,7 +110,7 @@ Expected: only `.github/workflows/sdk-ci.yml` is staged at this point; `git diff
 
 - [ ] **Step 3: Verify the workflow's command and resource-policy ordering from the diff.**
 
-Expected order is checkout → Node setup → Rust setup → version report → `npm ci` → `cargo fetch --locked` → `npm run build` → `npm test`. All three worker variables are job-level environment values, and the workflow contains no `continue-on-error`, conditional skip, or change to the 4096 MiB guard.
+Expected order is checkout → Node setup → Rust setup → version report → `npm ci` → `cargo fetch --locked` → `npm run build` → `npm test`. All three worker variables and the CI-only Cargo source override are job-level environment values, and the workflow contains no `continue-on-error`, conditional skip, or change to the 4096 MiB guard.
 
 ### Task 2: Audit and publish the approved temporary-branch payload
 
