@@ -28,7 +28,7 @@
 ## 测试同源性修正
 
 - `crates/crabkit-runtime/src/vline/paint.rs` 的 `layout_measure_and_paint_use_same_font_family` 原先分别创建两个 `FontSystem`；按其自身契约，布局与绘制必须共享同一字体系统，因此改为用 `VLayout::build_with_font(..., Some(&mut font))` 与 `paint(..., &mut font)`。
-- 共享字体系统后，GitHub runner 的字体宽度 `190.42969` 被 Taffy 的 `rects` 几何取整为 `190`，原断言把取整后的几何宽度与未取整文本宽度比较而误报。`VLayout` 新增 crate 内只读访问器 `unrounded_width`，测试改为比较最终布局 `layout_sizes` 的未取整宽与同族文本宽；仍使用严格的 `>=`，不放宽容差，也不改变渲染结果。
+- 共享字体系统后，GitHub runner 的字体宽度 `190.42969` 被 Taffy 的 `rects` 几何取整为 `190`，原断言把取整后的几何宽度与未取整文本宽度比较而误报。`VLayout` 新增 `#[cfg(test)]` 的只读访问器 `unrounded_width`，测试改为比较最终布局 `layout_sizes` 的未取整宽与同族文本宽；仍使用严格的 `>=`，不放宽容差，也不改变渲染结果。该访问器不进入 release SDK 产物，避免触发 `-D warnings` 的 dead_code。
 
 ## 验收
 

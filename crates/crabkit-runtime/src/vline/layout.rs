@@ -549,6 +549,7 @@ impl VLayout {
 
     /// Unrounded border-box width from the final layout pass. `rects` are
     /// pixel-snapped for placement, so a measurement contract must use this.
+    #[cfg(test)]
     pub(crate) fn unrounded_width(&self, id: u32) -> Option<f32> {
         self.layout_sizes.get(&id).map(|values| values[0])
     }
