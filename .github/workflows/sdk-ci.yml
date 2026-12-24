@@ -41,6 +41,9 @@ jobs:
       - name: Install locked npm dependencies
         run: npm ci
 
+      - name: Fetch locked Cargo dependencies
+        run: cargo fetch --locked
+
       - name: Build CrabKit SDK
         run: npm run build
 
