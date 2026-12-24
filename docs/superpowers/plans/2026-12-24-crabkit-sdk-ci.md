@@ -10,10 +10,10 @@
 
 ## Global Constraints
 
-- Use `windows-latest`; job timeout is 20 minutes.
+- Use `windows-latest`; job timeout is 30 minutes (cold dependency fetch plus the measured ~14-minute build stage).
 - Support `push`, `pull_request`, and `workflow_dispatch` triggers.
 - Pin Node.js to `22.23.1` and Rust to `1.96.0`.
-- Run `npm ci`, `cargo fetch --locked`, `npm run build`, and `npm test` sequentially; no step may be skipped after a preceding failure. The fetch only populates the fresh runner's Cargo cache because the SDK build intentionally enforces offline mode; it must not modify `Cargo.lock`.
+- Run `npm ci`, `cargo fetch --locked --target x86_64-pc-windows-msvc`, `npm run build`, and `npm test` sequentially; no step may be skipped after a preceding failure. The fetch only populates the fresh runner's Windows Cargo cache because the SDK build intentionally enforces offline mode; it must not modify `Cargo.lock`.
 - Set `CARGO_SOURCE_RSPROXY_SPARSE_REGISTRY: "sparse+https://index.crates.io/"` at job level because GitHub's runner cannot reach the repository-configured `rsproxy.cn` source; both the pre-fetch and offline build must use the same source so the cache resolves. Do not edit the repository's `.cargo/config.toml`.
 - Set `CRABKIT_CARGO_JOBS=1`, `CRABKIT_RUST_TEST_THREADS=1`, and `CRABKIT_NODE_TEST_WORKERS=1`.
 - Keep the existing `4096 MiB` minimum-free-memory guard unchanged; do not skip tests or lower the threshold.
@@ -56,7 +56,7 @@ jobs:
   sdk:
     name: SDK build and tests
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       CRABKIT_CARGO_JOBS: "1"
       CRABKIT_RUST_TEST_THREADS: "1"
@@ -115,7 +115,7 @@ jobs:
         run: npm ci
 
       - name: Fetch locked Cargo dependencies
-        run: cargo fetch --locked
+        run: cargo fetch --locked --target x86_64-pc-windows-msvc
 
       - name: Build CrabKit SDK
         run: npm run build
@@ -138,7 +138,7 @@ Expected: only `.github/workflows/sdk-ci.yml` is staged at this point; `git diff
 
 - [ ] **Step 3: Verify the workflow's command and resource-policy ordering from the diff.**
 
-Expected order is checkout → Node setup → Rust setup → version report → CI-only SwiftShader Vulkan environment → `npm ci` → `cargo fetch --locked` → `npm run build` → `npm test`. All three worker variables and the CI-only Cargo source override are job-level environment values, and the workflow contains no `continue-on-error`, conditional skip, or change to the 4096 MiB guard.
+Expected order is checkout → Node setup → Rust setup → version report → CI-only SwiftShader Vulkan environment → `npm ci` → `cargo fetch --locked --target x86_64-pc-windows-msvc` → `npm run build` → `npm test`. All three worker variables and the CI-only Cargo source override are job-level environment values, and the workflow contains no `continue-on-error`, conditional skip, or change to the 4096 MiB guard.
 
 **Targeted test correction:** The hosted run also exposed `layout_measure_and_paint_use_same_font_family` creating two separate `FontSystem` instances. Update only its setup to share one instance through `VLayout::build_with_font(&tree, 400.0, 100.0, Some(&mut font))` and `paint(&tree, &layout, &mut font)`; retain every assertion. This matches the contract documented in `crates/crabkit-runtime/src/vline/layout.rs` and does not relax a gate.
 
@@ -199,7 +199,7 @@ Expected: the remote branch advances to the new commit. Do not push any other re
 
 **Interfaces:**
 - Consumes: the pushed temporary-branch commit SHA and workflow run triggered by its push.
-- Produces: recorded evidence for branch, commit SHA, toolchain versions, and successful `npm ci`, `cargo fetch --locked`, `npm run build`, and `npm test` steps.
+- Produces: recorded evidence for branch, commit SHA, toolchain versions, and successful `npm ci`, `cargo fetch --locked --target x86_64-pc-windows-msvc`, `npm run build`, and `npm test` steps.
 
 - [ ] **Step 1: Open the CrabKit repository's GitHub Actions page and select the `CrabKit SDK CI` run for `ci/phase-a-sdk-ci-20261224`.**
 
@@ -207,7 +207,7 @@ Expected: the run's branch and commit SHA match the pushed temporary-branch HEAD
 
 - [ ] **Step 2: Inspect the complete job log and confirm the recorded Node/Rust versions.**
 
-Expected: Node reports `v22.23.1`; Rust reports `rustc 1.96.0`; the job shows `npm ci`, `cargo fetch --locked`, `npm run build`, and `npm test` as separate successful sequential steps.
+Expected: Node reports `v22.23.1`; Rust reports `rustc 1.96.0`; the job shows `npm ci`, `cargo fetch --locked --target x86_64-pc-windows-msvc`, `npm run build`, and `npm test` as separate successful sequential steps.
 
 - [ ] **Step 3: Record the final run result without changing the guard or rerunning blindly.**
 

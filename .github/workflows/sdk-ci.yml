@@ -12,7 +12,7 @@ jobs:
   sdk:
     name: SDK build and tests
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       CRABKIT_CARGO_JOBS: "1"
       CRABKIT_RUST_TEST_THREADS: "1"
@@ -71,7 +71,7 @@ jobs:
         run: npm ci
 
       - name: Fetch locked Cargo dependencies
-        run: cargo fetch --locked
+        run: cargo fetch --locked --target x86_64-pc-windows-msvc
 
       - name: Build CrabKit SDK
         run: npm run build
