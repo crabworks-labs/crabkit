@@ -4,7 +4,7 @@
 
 **Goal:** Add a Windows GitHub Actions workflow that validates the current CrabKit Phase A worktree without weakening its memory guard.
 
-**Architecture:** One job on `windows-latest` installs the pinned Node/Rust toolchains, provisions the runner's preinstalled SwiftShader Vulkan driver, verifies that a Vulkan adapter is actually visible, installs the locked npm dependencies, pre-fetches the locked Cargo dependencies, then runs the SDK build and Node test commands sequentially. The workflow uses one worker for Cargo, Rust tests, and Node tests; the existing 4096 MiB guard remains authoritative and any build, test, memory-guard, or timeout failure fails the job.
+**Architecture:** One job on `windows-latest` installs the pinned Node/Rust toolchains, provisions the runner's preinstalled SwiftShader Vulkan driver, verifies that a Vulkan adapter is actually visible, installs the locked npm dependencies, pre-fetches the locked Cargo dependencies, then runs the SDK build and Node test commands sequentially. The workflow uses 4 workers for Cargo, Rust tests, and Node tests to match the public repository's standard 4-vCPU Windows runner; the existing 4096 MiB guard remains authoritative and any build, test, memory-guard, or timeout failure fails the job.
 
 **Tech Stack:** GitHub Actions YAML, `actions/checkout@v4`, `actions/setup-node@v4`, `dtolnay/rust-toolchain@stable` with Rust `1.96.0`, Node.js `22.23.1`, npm, Cargo, Rust tests, and CrabKit Node tests.
 
@@ -15,7 +15,7 @@
 - Pin Node.js to `22.23.1` and Rust to `1.96.0`.
 - Run `npm ci`, `cargo fetch --locked --target x86_64-pc-windows-msvc`, `npm run build`, and `npm test` sequentially; no step may be skipped after a preceding failure. The fetch only populates the fresh runner's Windows Cargo cache because the SDK build intentionally enforces offline mode; it must not modify `Cargo.lock`.
 - Set `CARGO_SOURCE_RSPROXY_SPARSE_REGISTRY: "sparse+https://index.crates.io/"` at job level because GitHub's runner cannot reach the repository-configured `rsproxy.cn` source; both the pre-fetch and offline build must use the same source so the cache resolves. Do not edit the repository's `.cargo/config.toml`.
-- Set `CRABKIT_CARGO_JOBS=1`, `CRABKIT_RUST_TEST_THREADS=1`, and `CRABKIT_NODE_TEST_WORKERS=1`.
+- Set `CRABKIT_CARGO_JOBS=4`, `CRABKIT_RUST_TEST_THREADS=4`, and `CRABKIT_NODE_TEST_WORKERS=4` to use the public repository's standard 4-vCPU Windows runner; do not change the memory guard.
 - Keep the existing `4096 MiB` minimum-free-memory guard unchanged; do not skip tests or lower the threshold.
 - For the GPU tests on the GPU-less hosted runner, install the `vulkan-1.dll` shipped next to the discovered Chrome/Edge SwiftShader ICD into the ephemeral runner's `C:\Windows\System32\vulkan-1.dll`, set `VK_DRIVER_FILES`, `VK_ICD_FILENAMES`, and `PATH` only for CI, and run the read-only Vulkan device probe before compiling. Do not change the SDK's renderer backend selection or memory/offline guards, and do not skip any test. The evidence-backed rotated-glyph numeric tolerance adjustment and its strict chromatic guard are documented below.
 - Do not checkout CrabPad, run application `verify` or Release, add cross-repository tokens/secrets, or add Cargo/npm dependencies in this stage.
@@ -61,9 +61,9 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     env:
-      CRABKIT_CARGO_JOBS: "1"
-      CRABKIT_RUST_TEST_THREADS: "1"
-      CRABKIT_NODE_TEST_WORKERS: "1"
+      CRABKIT_CARGO_JOBS: "4"
+      CRABKIT_RUST_TEST_THREADS: "4"
+      CRABKIT_NODE_TEST_WORKERS: "4"
       CARGO_SOURCE_RSPROXY_SPARSE_REGISTRY: "sparse+https://index.crates.io/"
     steps:
       - name: Checkout CrabKit
@@ -232,6 +232,6 @@ Expected: only a successful run on the exact pushed SHA passes this CI task. A f
 
 ## Self-Review
 
-- Spec coverage: workflow file, CI Vulkan probe, three triggers, Windows runner, exact Node/Rust versions, 30-minute timeout, one-worker settings, sequential SwiftShader provisioning/probe/dependency installation/pre-fetch/build/test, unchanged 4096 MiB guard, no CrabPad/cross-repository token/Release, temporary-branch-only push, and exact SHA/run verification are covered above.
+- Spec coverage: workflow file, CI Vulkan probe, three triggers, Windows runner, exact Node/Rust versions, 30-minute timeout, 4-worker settings, sequential SwiftShader provisioning/probe/dependency installation/pre-fetch/build/test, unchanged 4096 MiB guard, no CrabPad/cross-repository token/Release, temporary-branch-only push, and exact SHA/run verification are covered above.
 - Placeholder scan: no TBD, TODO, or incomplete implementation instructions are present; commands and expected results are explicit.
 - Type/step consistency: the `sdk` job emits one run whose SHA is verified in Task 3; the three required environment variable names and the locked npm install/Cargo pre-fetch followed by build/test match the approved design.

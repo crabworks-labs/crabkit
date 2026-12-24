@@ -14,9 +14,9 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     env:
-      CRABKIT_CARGO_JOBS: "1"
-      CRABKIT_RUST_TEST_THREADS: "1"
-      CRABKIT_NODE_TEST_WORKERS: "1"
+      CRABKIT_CARGO_JOBS: "4"
+      CRABKIT_RUST_TEST_THREADS: "4"
+      CRABKIT_NODE_TEST_WORKERS: "4"
       CARGO_SOURCE_RSPROXY_SPARSE_REGISTRY: "sparse+https://index.crates.io/"
     steps:
       - name: Checkout CrabKit

@@ -20,8 +20,8 @@
 
 1. 使用 `windows-latest`，设置 Node.js `22.23.1` 与 Rust `1.96.0`，作业超时 30 分钟（包含冷缓存依赖预取；前一次成功构建阶段约 14 分钟）。
 2. `npm ci` 安装锁文件定义的 npm 依赖，再以 `cargo fetch --locked --target x86_64-pc-windows-msvc` 预取本作业 Windows 目标所需的锁文件依赖。仅在该 CI 作业中用 `CARGO_SOURCE_RSPROXY_SPARSE_REGISTRY=sparse+https://index.crates.io/` 将既有源替换指向 GitHub runner 可访问的官方稀疏索引；不改仓库的 `.cargo/config.toml` 或锁文件。
-3. 以单 worker 环境运行 `npm run build`，再运行 `npm test`；任何一步失败都使 job 失败。SDK 构建保持 `--offline --locked`，源覆盖必须同时作用于预取和构建，让预取的缓存命中同一源；不修改依赖或门禁。
-4. 通过 `CRABKIT_CARGO_JOBS=1`、`CRABKIT_RUST_TEST_THREADS=1`、`CRABKIT_NODE_TEST_WORKERS=1` 降低并发以减少峰值内存，不改并发守卫或门槛。
+3. 运行 `npm run build`，再运行 `npm test`；任何一步失败都使 job 失败。SDK 构建保持 `--offline --locked`，源覆盖必须同时作用于预取和构建，让预取的缓存命中同一源；不修改依赖或门禁。
+4. 通过 `CRABKIT_CARGO_JOBS=4`、`CRABKIT_RUST_TEST_THREADS=4`、`CRABKIT_NODE_TEST_WORKERS=4` 使用公开仓库标准 Windows runner 的 4 vCPU 配额；不改并发守卫或门槛。Node 多 worker 时测试运行器仍按原逻辑收缩每个 worker 的嵌套 Cargo 并发。
 5. 继续使用 `build/process-budget.cjs` 与 SDK build policy 现有 `4096 MiB` 最低空闲内存门槛；若 runner 期间低于门槛，按原行为失败，不跳过 Rust/Node 测试或降低阈值。
 6. Windows runner 没有可用 GPU 适配器时，在 CI 作业内发现 runner 预装的 Chrome/Edge SwiftShader Vulkan ICD，校验其 DLL 与 `vulkan-1.dll`；把该 loader 安装到临时 runner 的 `C:\Windows\System32\vulkan-1.dll`，仅为后续步骤设置 `VK_DRIVER_FILES`、`VK_ICD_FILENAMES` 与 `PATH`。随后在 `npm ci` 与编译前运行 `.github/scripts/verify-vulkan-adapter.py`，实际创建 Vulkan instance 并枚举物理设备；探针找不到 SwiftShader 时立即失败。这只调整 CI 环境，不改 SDK 的渲染后端选择或门禁。
 
@@ -44,6 +44,6 @@
 
 ## 风险与边界
 
-- Windows runner 的可用内存会波动；单 worker 只能降低峰值，不保证一定通过 4096 MiB 门槛。
+- Windows runner 的可用内存会波动；提高并发可缩短编译与测试，但峰值内存也上升，不保证一定通过 4096 MiB 门槛。若原守卫检测到内存不足，仍按原行为停止，不降并发门槛或跳过测试。
 - GitHub workflow 是额外的 CI 配置，不新增 Cargo/npm 依赖；不修改 SDK 离线/内存门禁或跳过测试。除修正字体同源设置与取整几何比较外，仅依据上述硬件/SwiftShader 对照证据把旋转字形测试的数值容差从 `1/255` 调到 `2/255`，并以四通道严格防串色断言补偿，不改变渲染逻辑。
 - CrabKit 门禁通过后再单独处理 CrabPad workflow；该后续集成可能需要只读跨仓凭据，届时再配置。
