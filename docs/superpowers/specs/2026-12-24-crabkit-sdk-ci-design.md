@@ -20,7 +20,7 @@
 
 1. 使用 `windows-latest`，设置 Node.js `22.23.1` 与 Rust `1.96.0`，作业超时 30 分钟（包含冷缓存依赖预取；最近一次完整运行 Build 约 20 分钟）。
 2. `npm ci` 安装锁文件定义的 npm 依赖，再以 `cargo fetch --locked --target x86_64-pc-windows-msvc` 预取本作业 Windows 目标所需的锁文件依赖。仅在该 CI 作业中用 `CARGO_SOURCE_RSPROXY_SPARSE_REGISTRY=sparse+https://index.crates.io/` 将既有源替换指向 GitHub runner 可访问的官方稀疏索引；不改仓库的 `.cargo/config.toml` 或锁文件。
-3. 运行 `npm run build`，再运行 `npm test`；任何一步失败都使 job 失败。SDK 构建保持 `--offline --locked`，源覆盖必须同时作用于预取和构建，让预取的缓存命中同一源；不修改依赖或门禁。
+3. 运行 `npm run build`，从已通过 Rust workspace tests 产出的 `target/release/deps/starter_hmr-*.exe` 选择最新文件供后续独立 Node 测试复用，再运行 `npm test`；任何一步失败都使 job 失败。SDK 构建保持 `--offline --locked`，源覆盖必须同时作用于预取和构建，让预取的缓存命中同一源；不修改依赖或门禁。复用该已验证的测试可执行文件，避免 standalone `npm test` 再次冷编译同一 HMR 测试目标。
 4. 通过 `CRABKIT_CARGO_JOBS=4`、`CRABKIT_RUST_TEST_THREADS=4` 使用公开仓库标准 Windows runner 的 4 vCPU 配额；不改并发守卫或门槛。`CRABKIT_NODE_TEST_WORKERS=1` 让 SDK build 内置 Node 套件串行执行。独立 `npm test` 使用不同的入口 `check/test.cjs`，其 runner 读取 `CRABKIT_TEST_WORKERS`、`CARGO_BUILD_JOBS`、`RUST_TEST_THREADS`，所以 workflow 的该步骤显式设置为 `1/4/4`。这使嵌套 Cargo 测试串行并让每次 Cargo build 使用 4 jobs，避免共享 target 争用；未改变任何断言或超时配置。
 5. 继续使用 `build/process-budget.cjs` 与 SDK build policy 现有 `4096 MiB` 最低空闲内存门槛；若 runner 期间低于门槛，按原行为失败，不跳过 Rust/Node 测试或降低阈值。
 6. Windows runner 没有可用 GPU 适配器时，在 CI 作业内发现 runner 预装的 Chrome/Edge SwiftShader Vulkan ICD，校验其 DLL 与 `vulkan-1.dll`；把该 loader 安装到临时 runner 的 `C:\Windows\System32\vulkan-1.dll`，仅为后续步骤设置 `VK_DRIVER_FILES`、`VK_ICD_FILENAMES` 与 `PATH`。随后在 `npm ci` 与编译前运行 `.github/scripts/verify-vulkan-adapter.py`，实际创建 Vulkan instance 并枚举物理设备；探针找不到 SwiftShader 时立即失败。这只调整 CI 环境，不改 SDK 的渲染后端选择或门禁。
@@ -41,6 +41,7 @@
 - `tests/build/shared-domain-graph.test.cjs` 的 `cargo metadata --offline --locked --format-version 1` 增加 `--filter-platform x86_64-pc-windows-msvc`。CI 只预取 Windows 目标依赖，旧调用却要求解析整个锁文件的全部平台包，因而尝试离线下载 Linux-only 的 `ab_glyph` 并失败；过滤后仍完整遍历 Windows 目标下 `crabkit-assets` 与 `crabkit-audio` 的全部依赖边并保留宿主/渲染依赖拒绝断言。本地以仅含 Windows 目标依赖的隔离 `CARGO_HOME` 验证 3 项测试通过。
 - `tests/runtime/runtime-source-package.test.cjs` 的 `runningBinaries(stderr)` 用 Node 内置 `stripVTControlCharacters` 去除 ANSI 控制序列后再解析 cargo 的 `Running ... (exe)` 行。Rust 工具链 action 在 GitHub runner 设置 `CARGO_TERM_COLOR=always`，带颜色的 stderr 会让旧正则匹配 0 行，误报 `summaries=28 running=0`。新增合成 ANSI 输出回归测试，保留全部枚举、覆盖率与子进程执行断言，不跳过测试。
 - 四 worker 的 Node 套件虽然把该阶段从约 16 分钟缩短到约 14 分钟，却让 `tests/runtime/fragment-layout.test.cjs` 启动的嵌套 Cargo 编译在共享 target 争用下超过其既有 180 秒超时（`spawnSync cargo ETIMEDOUT`）。测试运行器的原策略会把四 worker 的嵌套 Cargo 并发收缩到每 worker 1 个；将 CI 的 Node worker 调回 1 后，嵌套 Cargo 恢复 4 并发且该测试在此前的单 worker 运行中已通过。保留 Cargo 编译与 Rust 测试的 4 并发、原 180 秒超时和全部断言，仅调整 CI 调度。
+- standalone `npm test` 仍会执行 `tests/scaffold/starter-dev.test.cjs`。SDK build 已经构建并验证 `starter-hmr`，但独立入口没有继承 build 内部的 `CRABKIT_WORKSPACE_HMR_EXE` 时会再次调用 Cargo 冷编译该测试目标；日志显示 30 分钟 job 在 standalone 阶段只完成 384/784 项后被取消。workflow 在 build 成功后从 `target/release/deps` 选取最新且非空的 `starter_hmr-*.exe`，通过 `GITHUB_ENV` 设置 `CRABKIT_WORKSPACE_HMR_EXE`；缺失时 fail-closed，不改变测试断言、超时、内存或离线门禁。
 
 ## 验收
 

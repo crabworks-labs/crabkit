@@ -88,6 +88,20 @@ jobs:
       - name: Build CrabKit SDK
         run: npm run build
 
+      - name: Reuse built workspace HMR test executable
+        shell: pwsh
+        run: |
+          $deps = Join-Path $env:GITHUB_WORKSPACE 'target\release\deps'
+          $hmr = Get-ChildItem -LiteralPath $deps -Filter 'starter_hmr-*.exe' -File -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTimeUtc -Descending |
+            Select-Object -First 1
+          if ($null -eq $hmr -or $hmr.Length -le 0) {
+            throw "Built workspace HMR test executable not found under $deps"
+          }
+          Write-Output "Workspace HMR test executable: $($hmr.FullName)"
+          Write-Output "CRABKIT_WORKSPACE_HMR_EXE=$($hmr.FullName)" |
+            Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
       - name: Run CrabKit Node tests
         env:
           CARGO_BUILD_JOBS: "4"

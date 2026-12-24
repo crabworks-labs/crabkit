@@ -13,7 +13,7 @@
 - Use `windows-latest`; job timeout is 30 minutes (cold dependency fetch plus the recent measured ~20-minute build stage).
 - Support `push`, `pull_request`, and `workflow_dispatch` triggers.
 - Pin Node.js to `22.23.1` and Rust to `1.96.0`.
-- Run `npm ci`, `cargo fetch --locked --target x86_64-pc-windows-msvc`, `npm run build`, and `npm test` sequentially; no step may be skipped after a preceding failure. The fetch only populates the fresh runner's Windows Cargo cache because the SDK build intentionally enforces offline mode; it must not modify `Cargo.lock`.
+- Run `npm ci`, `cargo fetch --locked --target x86_64-pc-windows-msvc`, `npm run build`, reuse the latest non-empty `target/release/deps/starter_hmr-*.exe` through `CRABKIT_WORKSPACE_HMR_EXE`, and `npm test` sequentially; no step may be skipped after a preceding failure. Reusing the already verified HMR test executable prevents standalone `npm test` from cold-compiling the same Cargo target again. The fetch only populates the fresh runner's Windows Cargo cache because the SDK build intentionally enforces offline mode; it must not modify `Cargo.lock`.
 - Set `CARGO_SOURCE_RSPROXY_SPARSE_REGISTRY: "sparse+https://index.crates.io/"` at job level because GitHub's runner cannot reach the repository-configured `rsproxy.cn` source; both the pre-fetch and offline build must use the same source so the cache resolves. Do not edit the repository's `.cargo/config.toml`.
 - Set `CRABKIT_CARGO_JOBS=4` and `CRABKIT_RUST_TEST_THREADS=4` for the public repository's standard 4-vCPU Windows runner; set `CRABKIT_NODE_TEST_WORKERS=1` so the SDK build's Node suite does not contend on nested Cargo target builds. The standalone `npm test` step must also set `CARGO_BUILD_JOBS=4`, `RUST_TEST_THREADS=4`, and `CRABKIT_TEST_WORKERS=1`, because `check/test.cjs` reads those direct test-runner variables rather than the build-policy inputs. Do not change the memory guard or test timeouts.
 - Keep the existing `4096 MiB` minimum-free-memory guard unchanged; do not skip tests or lower the threshold.
@@ -134,6 +134,20 @@ jobs:
 
       - name: Build CrabKit SDK
         run: npm run build
+
+      - name: Reuse built workspace HMR test executable
+        shell: pwsh
+        run: |
+          $deps = Join-Path $env:GITHUB_WORKSPACE 'target\release\deps'
+          $hmr = Get-ChildItem -LiteralPath $deps -Filter 'starter_hmr-*.exe' -File -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTimeUtc -Descending |
+            Select-Object -First 1
+          if ($null -eq $hmr -or $hmr.Length -le 0) {
+            throw "Built workspace HMR test executable not found under $deps"
+          }
+          Write-Output "Workspace HMR test executable: $($hmr.FullName)"
+          Write-Output "CRABKIT_WORKSPACE_HMR_EXE=$($hmr.FullName)" |
+            Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Run CrabKit Node tests
         env:
