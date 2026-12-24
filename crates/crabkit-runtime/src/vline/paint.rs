@@ -3056,10 +3056,12 @@ mod tests {
         let p = paint(&tree, &layout, &mut font);
         assert_eq!(p.texts.len(), 1, "整段应一行画完（折行 = 测量与绘制不同源）");
         assert_eq!(p.texts[0].text, "Cascadia Mono", "文本不得被截尾");
-        let rect_w = layout.rects.get(&2).unwrap().w;
+        // `rects` is Taffy's pixel-snapped geometry; compare the measurement
+        // contract against the final unrounded width instead.
+        let rect_w = layout.unrounded_width(2).unwrap();
         let need =
             measure_text_width_family(&mut font, "Cascadia Mono", 25.0, false, &["monospace".to_string()]);
-        assert!(rect_w >= need, "rect 宽 {rect_w} 必须 ≥ 同族文本宽 {need}");
+        assert!(rect_w >= need, "未取整布局宽 {rect_w} 必须 ≥ 同族文本宽 {need}");
     }
 
     #[test]

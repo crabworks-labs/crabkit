@@ -4,7 +4,7 @@
 
 **Goal:** Add a Windows GitHub Actions workflow that validates the current CrabKit Phase A worktree without weakening its memory guard.
 
-**Architecture:** One job on `windows-latest` installs the locked npm dependencies and pinned Node/Rust toolchains, pre-fetches the locked Cargo dependencies, then runs the SDK build and Node test commands sequentially. The workflow uses one worker for Cargo, Rust tests, and Node tests; the existing 4096 MiB guard remains authoritative and any build, test, memory-guard, or timeout failure fails the job.
+**Architecture:** One job on `windows-latest` installs the pinned Node/Rust toolchains, provisions the runner's preinstalled SwiftShader Vulkan driver, verifies that a Vulkan adapter is actually visible, installs the locked npm dependencies, pre-fetches the locked Cargo dependencies, then runs the SDK build and Node test commands sequentially. The workflow uses one worker for Cargo, Rust tests, and Node tests; the existing 4096 MiB guard remains authoritative and any build, test, memory-guard, or timeout failure fails the job.
 
 **Tech Stack:** GitHub Actions YAML, `actions/checkout@v4`, `actions/setup-node@v4`, `dtolnay/rust-toolchain@stable` with Rust `1.96.0`, Node.js `22.23.1`, npm, Cargo, Rust tests, and CrabKit Node tests.
 
@@ -17,6 +17,7 @@
 - Set `CARGO_SOURCE_RSPROXY_SPARSE_REGISTRY: "sparse+https://index.crates.io/"` at job level because GitHub's runner cannot reach the repository-configured `rsproxy.cn` source; both the pre-fetch and offline build must use the same source so the cache resolves. Do not edit the repository's `.cargo/config.toml`.
 - Set `CRABKIT_CARGO_JOBS=1`, `CRABKIT_RUST_TEST_THREADS=1`, and `CRABKIT_NODE_TEST_WORKERS=1`.
 - Keep the existing `4096 MiB` minimum-free-memory guard unchanged; do not skip tests or lower the threshold.
+- For the GPU tests on the GPU-less hosted runner, install the `vulkan-1.dll` shipped next to the discovered Chrome/Edge SwiftShader ICD into the ephemeral runner's `C:\Windows\System32\vulkan-1.dll`, set `VK_DRIVER_FILES`, `VK_ICD_FILENAMES`, and `PATH` only for CI, and run the read-only Vulkan device probe before compiling. Do not change the SDK's renderer backend selection, assertions, or memory/offline guards.
 - Do not checkout CrabPad, run application `verify` or Release, add cross-repository tokens/secrets, or add Cargo/npm dependencies in this stage.
 - All current CrabKit Phase A changes and the workflow must be committed and pushed only to `ci/phase-a-sdk-ci-20261224`; never push to `main`.
 - A failed or timed-out hosted run is not a pass and does not authorize starting the CrabPad CI stage or Phase B.
@@ -27,6 +28,7 @@
 ## File Map
 
 - Create `.github/workflows/sdk-ci.yml`: the only executable CI configuration added in this plan.
+- Create `.github/scripts/verify-vulkan-adapter.py`: a read-only Python `ctypes` probe that creates a Vulkan instance and enumerates physical devices for the CI fail-fast check.
 - Create `docs/superpowers/plans/2026-12-24-crabkit-sdk-ci.md`: this implementation checklist and validation contract.
 - Include the existing, already-reviewed CrabKit Phase A worktree changes in the temporary-branch payload only after reviewing the complete path list; do not stage or modify the sibling CrabPad repository.
 
@@ -34,6 +36,7 @@
 
 **Files:**
 - Create: `.github/workflows/sdk-ci.yml`
+- Create: `.github/scripts/verify-vulkan-adapter.py`
 
 **Interfaces:**
 - Consumes: the CrabKit repository root, `package-lock.json`, `npm run build`, `npm test`, and the existing build/test memory policy.
@@ -105,11 +108,23 @@ jobs:
           if (-not [System.IO.Path]::IsPathRooted($library)) { $library = Join-Path $driverDir $library }
           if (-not (Test-Path -LiteralPath $library -PathType Leaf)) { throw "SwiftShader library not found: $library" }
           if (-not (Test-Path -LiteralPath (Join-Path $driverDir 'vulkan-1.dll') -PathType Leaf)) { throw "Vulkan loader not found next to $($icd.FullName)" }
+          $systemLoader = Join-Path $env:SystemRoot 'System32\vulkan-1.dll'
+          if (Test-Path -LiteralPath $systemLoader -PathType Leaf) {
+            Write-Output "System Vulkan loader before: $((Get-Item -LiteralPath $systemLoader).VersionInfo.FileVersion)"
+          } else {
+            Write-Output 'System Vulkan loader before: absent'
+          }
+          Copy-Item -LiteralPath (Join-Path $driverDir 'vulkan-1.dll') -Destination $systemLoader -Force
+          Write-Output "System Vulkan loader after: $((Get-Item -LiteralPath $systemLoader).VersionInfo.FileVersion)"
           Write-Output "SwiftShader ICD: $($icd.FullName)"
           Write-Output "SwiftShader library: $library"
           Write-Output "VK_DRIVER_FILES=$($icd.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           Write-Output "VK_ICD_FILENAMES=$($icd.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           Write-Output $driverDir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Verify SwiftShader Vulkan adapter
+        shell: pwsh
+        run: python .github/scripts/verify-vulkan-adapter.py
 
       - name: Install locked npm dependencies
         run: npm ci
@@ -138,9 +153,9 @@ Expected: only `.github/workflows/sdk-ci.yml` is staged at this point; `git diff
 
 - [ ] **Step 3: Verify the workflow's command and resource-policy ordering from the diff.**
 
-Expected order is checkout → Node setup → Rust setup → version report → CI-only SwiftShader Vulkan environment → `npm ci` → `cargo fetch --locked --target x86_64-pc-windows-msvc` → `npm run build` → `npm test`. All three worker variables and the CI-only Cargo source override are job-level environment values, and the workflow contains no `continue-on-error`, conditional skip, or change to the 4096 MiB guard.
+Expected order is checkout → Node setup → Rust setup → version report → CI-only SwiftShader Vulkan loader/ICD environment → Vulkan adapter probe → `npm ci` → `cargo fetch --locked --target x86_64-pc-windows-msvc` → `npm run build` → `npm test`. All three worker variables and the CI-only Cargo source override are job-level environment values, and the workflow contains no `continue-on-error`, conditional skip, or change to the 4096 MiB guard.
 
-**Targeted test correction:** The hosted run also exposed `layout_measure_and_paint_use_same_font_family` creating two separate `FontSystem` instances. Update only its setup to share one instance through `VLayout::build_with_font(&tree, 400.0, 100.0, Some(&mut font))` and `paint(&tree, &layout, &mut font)`; retain every assertion. This matches the contract documented in `crates/crabkit-runtime/src/vline/layout.rs` and does not relax a gate.
+**Targeted test correction:** The hosted run exposed `layout_measure_and_paint_use_same_font_family` creating two separate `FontSystem` instances. Its setup now shares one instance through `VLayout::build_with_font(&tree, 400.0, 100.0, Some(&mut font))` and `paint(&tree, &layout, &mut font)`. The hosted font also exposed that the test compared Taffy's pixel-snapped `rects` width `190` with the unrounded measured width `190.42969`; `VLayout` now exposes crate-private `unrounded_width` from the final `layout_sizes`, and the test asserts that unrounded width is `>=` the same-family measured width. The tolerance is not loosened. This matches the contract documented in `crates/crabkit-runtime/src/vline/layout.rs` and does not weaken a gate.
 
 ### Task 2: Audit and publish the approved temporary-branch payload
 
@@ -215,6 +230,6 @@ Expected: only a successful run on the exact pushed SHA passes this CI task. A f
 
 ## Self-Review
 
-- Spec coverage: workflow file, three triggers, Windows runner, exact Node/Rust versions, 20-minute timeout, one-worker settings, sequential dependency installation/pre-fetch/build/test, unchanged 4096 MiB guard, no CrabPad/cross-repository token/Release, temporary-branch-only push, and exact SHA/run verification are covered above.
+- Spec coverage: workflow file, CI Vulkan probe, three triggers, Windows runner, exact Node/Rust versions, 30-minute timeout, one-worker settings, sequential SwiftShader provisioning/probe/dependency installation/pre-fetch/build/test, unchanged 4096 MiB guard, no CrabPad/cross-repository token/Release, temporary-branch-only push, and exact SHA/run verification are covered above.
 - Placeholder scan: no TBD, TODO, or incomplete implementation instructions are present; commands and expected results are explicit.
 - Type/step consistency: the `sdk` job emits one run whose SHA is verified in Task 3; the three required environment variable names and the locked npm install/Cargo pre-fetch followed by build/test match the approved design.

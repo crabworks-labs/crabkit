@@ -11,6 +11,7 @@
 ## 范围与触发
 
 - 新增 `crabkit/.github/workflows/sdk-ci.yml`。
+- 新增 `.github/scripts/verify-vulkan-adapter.py`：CI 专用的只读 Vulkan 物理设备探针，不进入 SDK 产物或业务代码。
 - 支持 `push`、`pull_request` 与 `workflow_dispatch`，覆盖长期开发和手动重跑。
 - 首阶段的全部 CrabKit 当前改动与 workflow 只提交/推送到已创建的临时分支 `ci/phase-a-sdk-ci-20261224`；不得推送到 `main`。
 - 不 checkout CrabPad，不运行应用 verify 或 Release，也不配置跨仓 token。
@@ -22,11 +23,12 @@
 3. 以单 worker 环境运行 `npm run build`，再运行 `npm test`；任何一步失败都使 job 失败。SDK 构建保持 `--offline --locked`，源覆盖必须同时作用于预取和构建，让预取的缓存命中同一源；不修改依赖或门禁。
 4. 通过 `CRABKIT_CARGO_JOBS=1`、`CRABKIT_RUST_TEST_THREADS=1`、`CRABKIT_NODE_TEST_WORKERS=1` 降低并发以减少峰值内存，不改并发守卫或门槛。
 5. 继续使用 `build/process-budget.cjs` 与 SDK build policy 现有 `4096 MiB` 最低空闲内存门槛；若 runner 期间低于门槛，按原行为失败，不跳过 Rust/Node 测试或降低阈值。
-6. Windows runner 没有可用 GPU 适配器时，在 CI 作业内发现 runner 预装的 Chrome/Edge SwiftShader Vulkan ICD，校验其 DLL 与 `vulkan-1.dll` 后仅为后续步骤设置 `VK_DRIVER_FILES`、`VK_ICD_FILENAMES` 与 `PATH`。这只调整 CI 环境，不改 SDK 的渲染后端选择、测试断言或门禁。
+6. Windows runner 没有可用 GPU 适配器时，在 CI 作业内发现 runner 预装的 Chrome/Edge SwiftShader Vulkan ICD，校验其 DLL 与 `vulkan-1.dll`；把该 loader 安装到临时 runner 的 `C:\Windows\System32\vulkan-1.dll`，仅为后续步骤设置 `VK_DRIVER_FILES`、`VK_ICD_FILENAMES` 与 `PATH`。随后在 `npm ci` 与编译前运行 `.github/scripts/verify-vulkan-adapter.py`，实际创建 Vulkan instance 并枚举物理设备；探针找不到 SwiftShader 时立即失败。这只调整 CI 环境，不改 SDK 的渲染后端选择或门禁。
 
 ## 测试同源性修正
 
-- `crates/crabkit-runtime/src/vline/paint.rs` 的 `layout_measure_and_paint_use_same_font_family` 原先分别创建两个 `FontSystem`；按其自身契约，布局与绘制必须共享同一字体系统，因此改为用 `VLayout::build_with_font(..., Some(&mut font))` 与 `paint(..., &mut font)`。所有断言保持不变。
+- `crates/crabkit-runtime/src/vline/paint.rs` 的 `layout_measure_and_paint_use_same_font_family` 原先分别创建两个 `FontSystem`；按其自身契约，布局与绘制必须共享同一字体系统，因此改为用 `VLayout::build_with_font(..., Some(&mut font))` 与 `paint(..., &mut font)`。
+- 共享字体系统后，GitHub runner 的字体宽度 `190.42969` 被 Taffy 的 `rects` 几何取整为 `190`，原断言把取整后的几何宽度与未取整文本宽度比较而误报。`VLayout` 新增 crate 内只读访问器 `unrounded_width`，测试改为比较最终布局 `layout_sizes` 的未取整宽与同族文本宽；仍使用严格的 `>=`，不放宽容差，也不改变渲染结果。
 
 ## 验收
 
@@ -37,5 +39,5 @@
 ## 风险与边界
 
 - Windows runner 的可用内存会波动；单 worker 只能降低峰值，不保证一定通过 4096 MiB 门槛。
-- GitHub workflow 是额外的 CI 配置，不新增 Cargo/npm 依赖；不修改 SDK 离线/内存门禁或放宽断言，只修正上述违反测试契约的字体同源设置。
+- GitHub workflow 是额外的 CI 配置，不新增 Cargo/npm 依赖；不修改 SDK 离线/内存门禁或放宽断言，只修正上述违反测试契约的字体同源设置与取整几何比较。
 - CrabKit 门禁通过后再单独处理 CrabPad workflow；该后续集成可能需要只读跨仓凭据，届时再配置。

@@ -61,11 +61,23 @@ jobs:
           if (-not [System.IO.Path]::IsPathRooted($library)) { $library = Join-Path $driverDir $library }
           if (-not (Test-Path -LiteralPath $library -PathType Leaf)) { throw "SwiftShader library not found: $library" }
           if (-not (Test-Path -LiteralPath (Join-Path $driverDir 'vulkan-1.dll') -PathType Leaf)) { throw "Vulkan loader not found next to $($icd.FullName)" }
+          $systemLoader = Join-Path $env:SystemRoot 'System32\vulkan-1.dll'
+          if (Test-Path -LiteralPath $systemLoader -PathType Leaf) {
+            Write-Output "System Vulkan loader before: $((Get-Item -LiteralPath $systemLoader).VersionInfo.FileVersion)"
+          } else {
+            Write-Output 'System Vulkan loader before: absent'
+          }
+          Copy-Item -LiteralPath (Join-Path $driverDir 'vulkan-1.dll') -Destination $systemLoader -Force
+          Write-Output "System Vulkan loader after: $((Get-Item -LiteralPath $systemLoader).VersionInfo.FileVersion)"
           Write-Output "SwiftShader ICD: $($icd.FullName)"
           Write-Output "SwiftShader library: $library"
           Write-Output "VK_DRIVER_FILES=$($icd.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           Write-Output "VK_ICD_FILENAMES=$($icd.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           Write-Output $driverDir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Verify SwiftShader Vulkan adapter
+        shell: pwsh
+        run: python .github/scripts/verify-vulkan-adapter.py
 
       - name: Install locked npm dependencies
         run: npm ci

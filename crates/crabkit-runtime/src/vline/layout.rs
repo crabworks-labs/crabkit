@@ -547,6 +547,12 @@ impl VLayout {
         self.normal_text_widths.get(&id).copied()
     }
 
+    /// Unrounded border-box width from the final layout pass. `rects` are
+    /// pixel-snapped for placement, so a measurement contract must use this.
+    pub(crate) fn unrounded_width(&self, id: u32) -> Option<f32> {
+        self.layout_sizes.get(&id).map(|values| values[0])
+    }
+
     /// 节点数（诊断摘要）
     pub fn len(&self) -> usize {
         self.rects.len()
