@@ -77,6 +77,27 @@ async function changed(events, file, action) {
   } finally { event.cancel() }
 }
 
+// Keep a second real native handle as a positive control when diagnosing an
+// intermittent Windows notification loss. It never synthesizes a SUT event.
+async function changedWithNativeControl(t, events, file, action) {
+  const control = fs.watch(path.dirname(file))
+  let controlError
+  control.on('error', error => { controlError = error })
+  const appEvent = nextEvent(events, actual => actual === file, `change for ${file}`)
+  const nativeEvent = nextEvent(control, (_type, name) => String(name) === path.basename(file), `native control delivery for ${file}`)
+  const outcome = result => result.status === 'fulfilled' ? 'delivered' : `missing:${result.reason.message}`
+  try {
+    action()
+    const [app, native] = await Promise.allSettled([appEvent.promise, nativeEvent.promise])
+    t.diagnostic(`WATCH_NATIVE_CONTROL file=${file} app=${outcome(app)} native=${outcome(native)} control_error=${controlError?.message || 'none'}`)
+    if (app.status === 'rejected') throw app.reason
+  } finally {
+    appEvent.cancel()
+    nativeEvent.cancel()
+    control.close()
+  }
+}
+
 // Negative assertions are armed before the write. A separate native directory watcher must
 // witness that write, then the assertion stays armed for a bounded delivery window. A missing
 // OS event is a failure, not a quiet/success result; no blind sleep stands in for delivery.
@@ -370,7 +391,7 @@ behavior('add arms an external dependency synchronously before the first source 
   const { watcher, events } = observe(t, f)
   watcher.add(file)
   assert.equal(fs.readFileSync(file, 'utf8'), 'export default 1\n')
-  await changed(events, file, () => fs.writeFileSync(file, 'export default 2\n'))
+  await changedWithNativeControl(t, events, file, () => fs.writeFileSync(file, 'export default 2\n'))
 })
 
 behavior('replace and exact mode follow real inputs outside src/root and treat config as an ordinary input', async t => {
