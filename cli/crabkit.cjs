@@ -33,6 +33,7 @@ function parseInitArgs(args, usage) {
 const STARTER_MODES = ['dev', 'test', 'build', 'run', 'package', 'bundle']
 const APP_MODES = ['build', 'test', 'verify', 'package', 'bundle', 'release']
 const USAGE = 'Usage: crabkit init <directory> [--template blank|desktop-shell] '
+  + '| dist-sdk --tag <vX.Y.Z> | --unreleased [--out-dir <target-child>] '
   + '| dev | test | build | run | package | bundle (starter) '
   + '| test | build | verify | package | bundle | release [--installer|--no-installer] [--installer-probe] [--out-dir <dir>] (application)'
 
@@ -42,6 +43,14 @@ async function main([mode, ...args] = []) {
   if (mode === 'init') {
     const { directory, template } = parseInitArgs(args, USAGE)
     console.log(`starter: created ${initProject(sdk, directory, { template })}`)
+    return
+  }
+  if (mode === 'dist-sdk') {
+    const { createSdkDistribution, parseDistributionArgs, commitFromGit } = require('./dist-sdk.cjs')
+    const options = parseDistributionArgs(args)
+    const result = await createSdkDistribution({ ...options, commit: commitFromGit(sdk) })
+    console.log(`sdk: DIST ${result.archivePath}`)
+    console.log(`sdk: SHA256 ${result.checksumPath}`)
     return
   }
   const root = process.cwd()

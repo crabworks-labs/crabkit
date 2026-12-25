@@ -1,0 +1,182 @@
+name: CrabKit SDK Distribution
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-sdk:
+    name: Build and verify SDK distribution
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      CRABKIT_CARGO_JOBS: "4"
+      CRABKIT_RUST_TEST_THREADS: "4"
+      CRABKIT_NODE_TEST_WORKERS: "1"
+      CARGO_SOURCE_RSPROXY_SPARSE_REGISTRY: "sparse+https://index.crates.io/"
+    steps:
+      - name: Checkout CrabKit
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22.23.1
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.23.1
+
+      - name: Setup Rust 1.96.0
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.96.0
+
+      - name: Report toolchain versions
+        run: |
+          node --version
+          npm --version
+          rustc --version
+          cargo --version
+
+      - name: Enable SwiftShader Vulkan for GPU tests
+        shell: pwsh
+        run: |
+          $roots = @(
+            "$env:ProgramFiles\Google\Chrome\Application",
+            "${env:ProgramFiles(x86)}\Google\Chrome\Application",
+            "$env:ProgramFiles\Microsoft\Edge\Application",
+            "${env:ProgramFiles(x86)}\Microsoft\Edge\Application"
+          )
+          $icd = $null
+          foreach ($root in $roots) {
+            if (-not (Test-Path -LiteralPath $root -PathType Container)) { continue }
+            $candidate = Get-ChildItem -LiteralPath $root -Filter 'vk_swiftshader_icd.json' -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($null -ne $candidate) { $icd = $candidate; break }
+          }
+          if ($null -eq $icd) { throw 'No preinstalled SwiftShader Vulkan ICD found in Chrome or Edge.' }
+          $driverDir = $icd.DirectoryName
+          $manifest = Get-Content -LiteralPath $icd.FullName -Raw | ConvertFrom-Json
+          $library = [string]$manifest.ICD.library_path
+          if (-not [System.IO.Path]::IsPathRooted($library)) { $library = Join-Path $driverDir $library }
+          if (-not (Test-Path -LiteralPath $library -PathType Leaf)) { throw "SwiftShader library not found: $library" }
+          if (-not (Test-Path -LiteralPath (Join-Path $driverDir 'vulkan-1.dll') -PathType Leaf)) { throw "Vulkan loader not found next to $($icd.FullName)" }
+          $systemLoader = Join-Path $env:SystemRoot 'System32\vulkan-1.dll'
+          if (Test-Path -LiteralPath $systemLoader -PathType Leaf) {
+            Write-Output "System Vulkan loader before: $((Get-Item -LiteralPath $systemLoader).VersionInfo.FileVersion)"
+          } else {
+            Write-Output 'System Vulkan loader before: absent'
+          }
+          Copy-Item -LiteralPath (Join-Path $driverDir 'vulkan-1.dll') -Destination $systemLoader -Force
+          Write-Output "System Vulkan loader after: $((Get-Item -LiteralPath $systemLoader).VersionInfo.FileVersion)"
+          Write-Output "SwiftShader ICD: $($icd.FullName)"
+          Write-Output "SwiftShader library: $library"
+          Write-Output "VK_DRIVER_FILES=$($icd.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Output "VK_ICD_FILENAMES=$($icd.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Output $driverDir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Verify SwiftShader Vulkan adapter
+        shell: pwsh
+        run: python .github/scripts/verify-vulkan-adapter.py
+
+      - name: Install locked npm dependencies
+        run: npm ci
+
+      - name: Fetch locked Cargo dependencies
+        run: cargo fetch --locked --target x86_64-pc-windows-msvc
+
+      - name: Build CrabKit SDK
+        run: npm run build
+
+      - name: Reuse built workspace HMR test executable
+        shell: pwsh
+        run: |
+          $deps = Join-Path $env:GITHUB_WORKSPACE 'target\release\deps'
+          $hmr = Get-ChildItem -LiteralPath $deps -Filter 'starter_hmr-*.exe' -File -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTimeUtc -Descending |
+            Select-Object -First 1
+          if ($null -eq $hmr -or $hmr.Length -le 0) {
+            throw "Built workspace HMR test executable not found under $deps"
+          }
+          Write-Output "Workspace HMR test executable: $($hmr.FullName)"
+          Write-Output "CRABKIT_WORKSPACE_HMR_EXE=$($hmr.FullName)" |
+            Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Run CrabKit Node tests
+        env:
+          CARGO_BUILD_JOBS: "4"
+          RUST_TEST_THREADS: "4"
+          CRABKIT_TEST_WORKERS: "1"
+        run: npm test
+
+      - name: Create versioned SDK distribution
+        shell: pwsh
+        run: |
+          if ('${{ github.event_name }}' -eq 'workflow_dispatch') {
+            node cli/crabkit.cjs dist-sdk --unreleased
+          } else {
+            node cli/crabkit.cjs dist-sdk --tag $env:GITHUB_REF_NAME
+          }
+          if ($LASTEXITCODE -ne 0) { throw "dist-sdk failed with exit code $LASTEXITCODE" }
+
+      - name: Upload SDK distribution assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: crabkit-sdk-${{ github.run_id }}
+          path: |
+            target/release/crabkit-sdk-v*-win32-x64.zip
+            target/release/crabkit-sdk-v*-win32-x64.sha256
+          if-no-files-found: error
+          retention-days: 3
+
+  publish-release:
+    name: Publish tag-triggered GitHub Release
+    needs: build-sdk
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout current tag for identity check
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 1
+
+      - name: Download exact verified SDK assets
+        uses: actions/download-artifact@v4
+        with:
+          name: crabkit-sdk-${{ github.run_id }}
+          path: release-assets
+
+      - name: Verify tag still points to built commit
+        shell: pwsh
+        run: |
+          $tagRef = "refs/tags/$env:GITHUB_REF_NAME"
+          $refs = @(git ls-remote origin $tagRef "$tagRef^{}")
+          if ($LASTEXITCODE -ne 0) { throw 'Unable to recheck the pushed SDK tag.' }
+          $peeled = @($refs | Where-Object { $_ -match '\srefs/tags/.+\^\{\}$' }) | Select-Object -First 1
+          $targetLine = if ($peeled) { $peeled } else { @($refs | Where-Object { $_ -match "\s$([regex]::Escape($tagRef))$" }) | Select-Object -First 1 }
+          if (-not $targetLine) { throw "SDK tag is missing on origin: $tagRef" }
+          $tagCommit = ($targetLine -split '\s+')[0]
+          if ($tagCommit -ne $env:GITHUB_SHA) {
+            throw "SDK tag moved after this build; tag=$tagCommit built=$env:GITHUB_SHA"
+          }
+
+      - name: Publish GitHub Release assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $assets = @(Get-ChildItem -LiteralPath 'release-assets' -File | Sort-Object Name)
+          if ($assets.Count -ne 2 -or @($assets | Where-Object { $_.Extension -eq '.zip' }).Count -ne 1 -or
+              @($assets | Where-Object { $_.Extension -eq '.sha256' }).Count -ne 1) {
+            throw 'Expected exactly one SDK ZIP and one SHA-256 sidecar.'
+          }
+          gh release create $env:GITHUB_REF_NAME $assets[0].FullName $assets[1].FullName `
+            --repo $env:GITHUB_REPOSITORY --title "CrabKit SDK $env:GITHUB_REF_NAME" --generate-notes --verify-tag --target $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { throw "gh release create failed with exit code $LASTEXITCODE" }

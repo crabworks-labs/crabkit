@@ -9,6 +9,7 @@
   "scripts": {
     "build": "node cli/build-sdk.cjs --sdk",
     "sdk:build": "node cli/build-sdk.cjs --sdk",
+    "dist-sdk": "node cli/crabkit.cjs dist-sdk",
     "test": "node check/test.cjs",
     "clean:cache": "node build/clean-target.cjs --all-sdk"
   },
