@@ -24,6 +24,7 @@ function createSdkFixture(t) {
   for (const file of ['Cargo.toml', 'Cargo.lock', 'package.json', 'package-lock.json']) {
     write(path.join(sdkRoot, file), file === 'package.json' ? JSON.stringify({ name: '@crabworks-labs/crabkit', version: '1.2.3' }) : `${file}\n`)
   }
+  fs.copyFileSync(path.join(repositoryRoot, 'crabkit-build.cjs'), path.join(sdkRoot, 'crabkit-build.cjs'))
   for (const directory of ['.cargo', 'assets', 'crates', 'vue-native', 'cli', 'project', 'build', 'check', 'testing',
     'licenses', 'export', 'tools', 'templates']) write(path.join(sdkRoot, directory, 'fixture.txt'))
   fs.copyFileSync(path.join(repositoryRoot, 'sdk-artifact.cjs'), path.join(sdkRoot, 'sdk-artifact.cjs'))
@@ -66,7 +67,7 @@ test('SDK distribution writes a verified ZIP, release metadata and exact SHA sid
   const digest = createHash('sha256').update(fs.readFileSync(result.archivePath)).digest('hex')
   assert.equal(fs.readFileSync(result.checksumPath, 'utf8'), `${digest}  ${expectedName}.zip\n`)
   const entries = listArchive(result.archivePath)
-  for (const required of ['crabkit/sdk.release.json', 'crabkit/sdk-artifact.cjs',
+  for (const required of ['crabkit/sdk.release.json', 'crabkit/sdk-artifact.cjs', 'crabkit/crabkit-build.cjs',
     'crabkit/.artifacts/crabkit/sdk.manifest.json', 'crabkit/.artifacts/crabkit/starter/native/crabkit-native.exe',
     'crabkit/Cargo.toml', 'crabkit/cli/fixture.txt']) {
     assert.ok(entries.includes(required), `archive is missing ${required}`)

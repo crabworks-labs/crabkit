@@ -9,6 +9,7 @@ const SDK_ROOT = path.resolve(__dirname, '.')
 const MANIFEST = 'sdk.manifest.json'
 const SDK_REQUIRED_FILES = Object.freeze(['starter/native/crabkit-native.exe', 'starter/native/crabkit-stylec.exe'])
 const INPUTS = Object.freeze([
+  'crabkit-build.cjs',
   'Cargo.toml', 'Cargo.lock', '.cargo',
   'package.json', 'package-lock.json',
   'assets', 'crates', 'vue-native',
