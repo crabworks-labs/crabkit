@@ -100,6 +100,25 @@ test('an application config without optional sections gets the documented defaul
   assert.equal(app.licenses.declared.length, 0)
 })
 
+test('installer.appId preserves an explicit GUID for stable application upgrades', t => {
+  const appId = '0E620ADA-667F-494D-A204-EF88DF0E566A'
+  const { app } = loadApplicationFixture(t, {
+    ...validConfig(),
+    installer: { ...validConfig().installer, appId },
+  })
+  assert.equal(app.installer.appId, appId)
+})
+
+test('installer.appId rejects malformed explicit GUIDs during config loading', t => {
+  const fixture = applicationFixture(t, {
+    ...validConfig(),
+    installer: { ...validConfig().installer, appId: '{not-a-guid}' },
+  })
+  expectInvalid(() => loadApplicationConfig(fixture.root, {
+    env: { CARGO_TARGET_DIR: 'target' }, sdkRoot: fixture.sdkRoot,
+  }), /Invalid installer\.appId in crabkit\.config\.cjs: expected a GUID in 8-4-4-4-12 hexadecimal format/)
+})
+
 test('rust.styleTables keeps its declared contract, including output kind and tool', t => {
   const { app } = loadApplicationFixture(t, {
     rust: {

@@ -13,6 +13,7 @@ const { artifactDirectory, sourceIdentity, loadArtifact } = require('../sdk-arti
 const SDK_ROOT = path.resolve(__dirname, '..')
 const DEFAULT_MANIFEST = 'Cargo.toml'
 const CRATE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
+const GUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 // A generator writes its table into the scratch directory; the token is replaced per run so two
 // style tables can be checked in one build without sharing a path.
 const OUTPUT_TOKEN = '{outDir}'
@@ -275,14 +276,18 @@ function loadInstallerSection(root, config) {
   if (config.installer === undefined || config.installer === null) return null
   const declared = config.installer
   if (typeof declared !== 'object' || Array.isArray(declared)) throw invalid('installer', 'expected an object')
-  const known = ['language', 'readme', 'icon', 'config', 'compile', 'uncompressed']
+  const known = ['appId', 'language', 'readme', 'icon', 'config', 'compile', 'uncompressed']
   for (const key of Object.keys(declared)) if (!known.includes(key)) throw invalid('installer', `unknown field ${key}`)
+  if (declared.appId !== undefined && (typeof declared.appId !== 'string' || !GUID_PATTERN.test(declared.appId))) {
+    throw invalid('installer.appId', 'expected a GUID in 8-4-4-4-12 hexadecimal format')
+  }
   const language = optionalRelativePath(root, declared.language, 'installer.language')
   const readme = optionalRelativePath(root, declared.readme, 'installer.readme')
   const icon = optionalRelativePath(root, declared.icon, 'installer.icon')
   const config_ = optionalRelativePath(root, declared.config, 'installer.config')
   if (declared.compile !== undefined && typeof declared.compile !== 'boolean') throw invalid('installer.compile', 'expected a boolean')
-  return Object.freeze({ language, readme, icon, config: config_, compile: declared.compile !== false,
+  return Object.freeze({ ...(declared.appId === undefined ? {} : { appId: declared.appId }),
+    language, readme, icon, config: config_, compile: declared.compile !== false,
     uncompressed: uncompressedSubtrees(declared.uncompressed) })
 }
 
