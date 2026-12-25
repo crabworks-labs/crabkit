@@ -108,3 +108,24 @@ jobs:
           RUST_TEST_THREADS: "4"
           CRABKIT_TEST_WORKERS: "1"
         run: npm test
+
+      # GitHub only exposes workflow_dispatch for a workflow registered on the
+      # default branch. Keep this candidate path on the existing registered CI
+      # workflow so the temporary branch can be selected without publishing a Release.
+      - name: Create unreleased SDK candidate
+        if: github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        run: |
+          node cli/crabkit.cjs dist-sdk --unreleased
+          if ($LASTEXITCODE -ne 0) { throw "dist-sdk failed with exit code $LASTEXITCODE" }
+
+      - name: Upload unreleased SDK candidate
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: crabkit-sdk-candidate-${{ github.run_id }}
+          path: |
+            target/release/crabkit-sdk-v*-win32-x64.zip
+            target/release/crabkit-sdk-v*-win32-x64.sha256
+          if-no-files-found: error
+          retention-days: 3

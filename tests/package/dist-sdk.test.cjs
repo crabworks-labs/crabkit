@@ -37,7 +37,8 @@ function createSdkFixture(t) {
   const identity = sourceIdentity(sdkRoot)
   publishArtifact(sdkRoot, seed, identity)
   assert.equal(loadArtifact(artifactDirectory(sdkRoot), identity).directory, artifactDirectory(sdkRoot))
-  return { parent, sdkRoot, identity }
+  const target = path.join(parent, 'build-target')
+  return { parent, sdkRoot, identity, env: { ...process.env, CARGO_TARGET_DIR: target }, target }
 }
 
 function tarExecutable() {
@@ -52,11 +53,11 @@ function listArchive(file) {
 
 test('SDK distribution writes a verified ZIP, release metadata and exact SHA sidecar under target/release', async t => {
   const fixture = createSdkFixture(t)
-  const result = await createSdkDistribution({ sdkRoot: fixture.sdkRoot, tag: 'v1.2.3', commit: 'a'.repeat(40) })
+  const result = await createSdkDistribution({ sdkRoot: fixture.sdkRoot, tag: 'v1.2.3', commit: 'a'.repeat(40), env: fixture.env })
   const expectedName = 'crabkit-sdk-v1.2.3-win32-x64'
   assert.equal(path.basename(result.archivePath), `${expectedName}.zip`)
   assert.equal(path.basename(result.checksumPath), `${expectedName}.sha256`)
-  assert.equal(path.dirname(result.archivePath), path.join(fixture.sdkRoot, 'target', 'release'))
+  assert.equal(path.dirname(result.archivePath), path.join(fixture.target, 'release'))
   assert.equal(result.metadata.identity, fixture.identity)
   assert.equal(result.metadata.gitTag, 'v1.2.3')
   assert.equal(result.metadata.version, '1.2.3')
@@ -76,14 +77,14 @@ test('SDK distribution writes a verified ZIP, release metadata and exact SHA sid
 
 test('SDK distribution rejects a tag that does not match the SDK version', async t => {
   const fixture = createSdkFixture(t)
-  await assert.rejects(() => createSdkDistribution({ sdkRoot: fixture.sdkRoot, tag: 'v1.2.4', commit: 'b'.repeat(40) }),
+  await assert.rejects(() => createSdkDistribution({ sdkRoot: fixture.sdkRoot, tag: 'v1.2.4', commit: 'b'.repeat(40), env: fixture.env }),
     /release tag must be v1\.2\.3/i)
-  assert.equal(fs.existsSync(path.join(fixture.sdkRoot, 'target', 'release')), false)
+  assert.equal(fs.existsSync(path.join(fixture.target, 'release')), false)
 })
 
 test('unreleased SDK candidates have a null tag and still carry a commit identity', async t => {
   const fixture = createSdkFixture(t)
-  const result = await createSdkDistribution({ sdkRoot: fixture.sdkRoot, allowUnreleased: true, commit: 'c'.repeat(40) })
+  const result = await createSdkDistribution({ sdkRoot: fixture.sdkRoot, allowUnreleased: true, commit: 'c'.repeat(40), env: fixture.env })
   assert.equal(result.metadata.gitTag, null)
   assert.equal(result.metadata.commit, 'c'.repeat(40))
   assert.equal(result.metadata.platform, 'win32-x64')
@@ -93,7 +94,7 @@ test('unreleased SDK candidates have a null tag and still carry a commit identit
 test('SDK distribution refuses output outside the selected target before creating it', async t => {
   const fixture = createSdkFixture(t)
   const outside = path.join(fixture.parent, 'outside-release')
-  await assert.rejects(() => createSdkDistribution({ sdkRoot: fixture.sdkRoot, tag: 'v1.2.3', commit: 'd'.repeat(40), outputDir: outside }),
+  await assert.rejects(() => createSdkDistribution({ sdkRoot: fixture.sdkRoot, tag: 'v1.2.3', commit: 'd'.repeat(40), outputDir: outside, env: fixture.env }),
     /under selected target|selected target/i)
   assert.equal(fs.existsSync(outside), false)
 })
@@ -101,21 +102,21 @@ test('SDK distribution refuses output outside the selected target before creatin
 test('SDK distribution refuses a missing verified artifact', async t => {
   const fixture = createSdkFixture(t)
   fs.rmSync(artifactDirectory(fixture.sdkRoot), { recursive: true, force: true })
-  await assert.rejects(() => createSdkDistribution({ sdkRoot: fixture.sdkRoot, allowUnreleased: true, commit: 'e'.repeat(40) }),
+  await assert.rejects(() => createSdkDistribution({ sdkRoot: fixture.sdkRoot, allowUnreleased: true, commit: 'e'.repeat(40), env: fixture.env }),
     /SDK unavailable|verified SDK receipt is missing/i)
 })
 
 test('SDK distribution refuses an artifact stale against current SDK sources', async t => {
   const fixture = createSdkFixture(t)
   write(path.join(fixture.sdkRoot, 'crates/fixture.txt'), 'changed after export\n')
-  await assert.rejects(() => createSdkDistribution({ sdkRoot: fixture.sdkRoot, allowUnreleased: true, commit: 'f'.repeat(40) }),
+  await assert.rejects(() => createSdkDistribution({ sdkRoot: fixture.sdkRoot, allowUnreleased: true, commit: 'f'.repeat(40), env: fixture.env }),
     /SDK unavailable|SDK artifact is stale/i)
 })
 
 test('SDK distribution rejects a copied artifact verifier that cannot validate the exported artifact', async t => {
   const fixture = createSdkFixture(t)
   write(path.join(fixture.sdkRoot, 'sdk-artifact.cjs'), 'module.exports = {}\n')
-  await assert.rejects(() => createSdkDistribution({ sdkRoot: fixture.sdkRoot, allowUnreleased: true, commit: '9'.repeat(40) }),
+  await assert.rejects(() => createSdkDistribution({ sdkRoot: fixture.sdkRoot, allowUnreleased: true, commit: '9'.repeat(40), env: fixture.env }),
     /packaged SDK artifact module|verification API/i)
 })
 
