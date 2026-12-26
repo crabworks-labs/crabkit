@@ -7,6 +7,7 @@ const { applicationFixture, loadApplicationFixture, write } = require('../helper
 const {
   loadApplicationConfig, readCargoManifest, packageNames, relativePath, packageRelativePath, OUTPUT_TOKEN,
 } = require('../../project/app-config.cjs')
+const sdkArtifact = require('../../sdk-artifact.cjs')
 
 function validConfig() {
   return {
@@ -201,4 +202,61 @@ test('an unbuilt SDK kit is reported with the path that is missing', t => {
     error => error.message.includes(`Verified SDK kit is missing: ${path.join(missing, '.artifacts', 'crabkit', 'starter', 'native')}`)
       && error.message.includes('Build the SDK first'),
   )
+})
+
+test('receipt-verified npm SDK root works without Cargo source inputs', t => {
+  const fixture = applicationFixture(t, validConfig())
+  write(path.join(fixture.sdkRoot, 'package.json'), JSON.stringify({ name: '@crabworks-labs/crabkit', version: '0.1.0' }))
+  const seed = path.join(fixture.root, 'sdk-seed')
+  write(path.join(seed, 'starter/native/crabkit-native.exe'), Buffer.from('MZ native fixture\n'))
+  write(path.join(seed, 'starter/native/crabkit-stylec.exe'), Buffer.from('MZ stylec fixture\n'))
+  const identity = 'a'.repeat(64)
+  sdkArtifact.publishArtifact(fixture.sdkRoot, seed, identity)
+
+  const load = () => loadApplicationConfig(fixture.root, {
+    env: { CARGO_TARGET_DIR: 'target' }, sdkRoot: fixture.sdkRoot, verifySdk: true,
+  })
+  assert.equal(load().sdk.artifact, sdkArtifact.artifactDirectory(fixture.sdkRoot))
+  write(path.join(fixture.sdkRoot, '.artifacts/crabkit/starter/native/crabkit-native.exe'), Buffer.from('tampered\n'))
+  assert.throws(load, /SDK payload integrity mismatch/)
+})
+
+test('npm-packed CLI init reads its starter beneath .artifacts/crabkit', t => {
+  const { spawnSync } = require('node:child_process')
+  const { inventoryStarter } = require('../../cli/starter.cjs')
+  const fixture = applicationFixture(t, validConfig())
+  const packageRoot = fixture.sdkRoot
+  fs.mkdirSync(path.join(packageRoot, 'cli'), { recursive: true })
+  fs.copyFileSync(path.join(__dirname, '..', '..', 'cli', 'crabkit.cjs'), path.join(packageRoot, 'cli', 'crabkit.cjs'))
+  fs.copyFileSync(path.join(__dirname, '..', '..', 'cli', 'starter.cjs'), path.join(packageRoot, 'cli', 'starter.cjs'))
+  const artifactRoot = path.join(packageRoot, '.artifacts', 'crabkit')
+  const starter = path.join(artifactRoot, 'starter')
+  for (const [relative, bytes] of [
+    ['native/crabkit-native.exe', Buffer.from('MZ native fixture\n')],
+    ['native/crabkit-stylec.exe', Buffer.from('MZ stylec fixture\n')],
+    ['native/components.tbl', Buffer.from('fixture components\n')],
+  ]) write(path.join(starter, relative), bytes)
+  const desktopTemplate = path.join(artifactRoot, 'templates', 'desktop-shell')
+  write(path.join(desktopTemplate, 'crabkit.config.cjs'), 'module.exports = {}\n')
+  write(path.join(desktopTemplate, 'src/App.vue'), '<template><main /></template>\n')
+  write(path.join(artifactRoot, 'starter.manifest.json'), `${JSON.stringify({
+    version: 1,
+    files: inventoryStarter(starter),
+    templates: { 'desktop-shell': inventoryStarter(desktopTemplate) },
+  })}\n`)
+  const output = path.join(fixture.root, 'created-starter')
+  const result = spawnSync(process.execPath, [path.join(packageRoot, 'cli', 'crabkit.cjs'), 'init', output], {
+    cwd: packageRoot, env: { ...process.env }, encoding: 'utf8', windowsHide: true,
+  })
+  assert.equal(result.status, 0, result.stderr)
+  for (const file of ['native/crabkit-native.exe', 'native/crabkit-stylec.exe', 'native/components.tbl']) {
+    assert.equal(fs.lstatSync(path.join(output, file), { throwIfNoEntry: false })?.isFile(), true, file)
+  }
+  assert.equal(fs.existsSync(path.join(output, 'INCOMPLETE.txt')), false)
+  const desktopOutput = path.join(fixture.root, 'created-desktop-shell')
+  const desktop = spawnSync(process.execPath, [path.join(packageRoot, 'cli', 'crabkit.cjs'), 'init', desktopOutput,
+    '--template', 'desktop-shell'], { cwd: packageRoot, env: { ...process.env }, encoding: 'utf8', windowsHide: true })
+  assert.equal(desktop.status, 0, desktop.stderr)
+  assert.equal(fs.readFileSync(path.join(desktopOutput, 'crabkit.config.cjs'), 'utf8'), 'module.exports = {}\n')
+  assert.equal(fs.readFileSync(path.join(desktopOutput, 'src/App.vue'), 'utf8'), '<template><main /></template>\n')
 })

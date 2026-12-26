@@ -8,7 +8,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { loadProjectConfig } = require('./project-config.cjs')
 const { resolveApplicationBuildPaths } = require('../build/build-paths.cjs')
-const { artifactDirectory, sourceIdentity, loadArtifact } = require('../sdk-artifact.cjs')
+const { artifactDirectory, sourceIdentity, loadArtifact, loadPackagedArtifact } = require('../sdk-artifact.cjs')
 
 const SDK_ROOT = path.resolve(__dirname, '..')
 const DEFAULT_MANIFEST = 'Cargo.toml'
@@ -301,7 +301,13 @@ function packageNames(rust) {
 
 function resolveNativeKit(sdkRoot, { verify }) {
   const artifact = artifactDirectory(sdkRoot)
-  if (verify) loadArtifact(artifact, sourceIdentity(sdkRoot))
+  if (verify) {
+    const cargoFile = path.join(sdkRoot, 'Cargo.toml')
+    const cargo = fs.lstatSync(cargoFile, { throwIfNoEntry: false })
+    if (cargo && !cargo.isFile()) throw new Error(`SDK source Cargo.toml is not a regular file: ${cargoFile}`)
+    if (cargo) loadArtifact(artifact, sourceIdentity(sdkRoot))
+    else loadPackagedArtifact(sdkRoot)
+  }
   const native = path.join(artifact, 'starter', 'native')
   if (!fs.existsSync(native)) {
     throw new Error(`Verified SDK kit is missing: ${native}. Build the SDK first (node cli/build-sdk.cjs --sdk in crabkit).`)

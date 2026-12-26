@@ -6,10 +6,15 @@
   "bin": {
     "crabkit": "./cli/crabkit.cjs"
   },
+  "files": [
+    "package.json", "README.md", "crabkit-build.cjs", "sdk-artifact.cjs",
+    "cli/", "project/", "build/", "testing/", "licenses/",
+    "export/cargo-licenses.cjs", "vue-native/", "templates/", ".artifacts/crabkit/"
+  ],
   "scripts": {
     "build": "node cli/build-sdk.cjs --sdk",
     "sdk:build": "node cli/build-sdk.cjs --sdk",
-    "dist-sdk": "node cli/crabkit.cjs dist-sdk",
+    "verify:package": "node cli/verify-sdk-package.cjs",
     "test": "node check/test.cjs",
     "clean:cache": "node build/clean-target.cjs --all-sdk"
   },

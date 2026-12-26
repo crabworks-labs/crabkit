@@ -1,6 +1,6 @@
 [package]
 name = "crabkit-runtime"
-version = "0.1.0"
+version.workspace = true
 edition = "2024"
 publish = false
 license = "Apache-2.0"
@@ -18,7 +18,7 @@ default = []
 trace = []
 
 [dependencies]
-crabkit-assets = { path = "../crabkit-assets" }
+crabkit-assets.workspace = true
 rquickjs = "0.14"
 cosmic-text = "0.19.0"
 etagere = "0.3.0"
@@ -47,7 +47,7 @@ windows-sys = { version = "0.60.2", features = [
 ] }
 
 [build-dependencies]
-crabkit-assets = { path = "../crabkit-assets" }
+crabkit-assets.workspace = true
 
 [lints]
 workspace = true

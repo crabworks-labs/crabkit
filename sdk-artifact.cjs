@@ -67,6 +67,28 @@ function loadArtifact(directory, identity) {
   }
 }
 
+function loadPackagedArtifact(sdkRoot) {
+  const directory = artifactDirectory(sdkRoot)
+  const receipt = path.join(directory, MANIFEST)
+  let identity
+  try {
+    assertPlainTree(directory)
+    const manifest = JSON.parse(fs.readFileSync(receipt, 'utf8'))
+    if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)
+        || typeof manifest.identity !== 'string' || !/^[a-f0-9]{64}$/.test(manifest.identity)) {
+      throw new Error('packaged SDK receipt identity must be lowercase SHA-256')
+    }
+    identity = manifest.identity
+  } catch (error) {
+    throw new Error(`Packaged SDK receipt is invalid at ${receipt}: ${error.message}`, { cause: error })
+  }
+  try {
+    return loadArtifact(directory, identity)
+  } catch (error) {
+    throw new Error(`Packaged SDK artifact is invalid at ${directory}: ${error.message}. Reinstall or rebuild the CrabKit npm package.`, { cause: error })
+  }
+}
+
 function publishArtifact(sdkRoot, seed, identity, beforeCommit) {
   const destination = artifactDirectory(sdkRoot)
   const parent = path.dirname(destination)
@@ -98,4 +120,4 @@ function publishArtifact(sdkRoot, seed, identity, beforeCommit) {
   return loadArtifact(destination, identity).directory
 }
 
-module.exports = { SDK_ROOT, SDK_REQUIRED_FILES, INPUTS, artifactDirectory, sourceIdentity, writeReceipt, loadArtifact, publishArtifact }
+module.exports = { SDK_ROOT, SDK_REQUIRED_FILES, INPUTS, artifactDirectory, sourceIdentity, writeReceipt, loadArtifact, loadPackagedArtifact, publishArtifact }
