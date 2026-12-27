@@ -17,7 +17,6 @@ jobs:
       CRABKIT_CARGO_JOBS: "4"
       CRABKIT_RUST_TEST_THREADS: "4"
       CRABKIT_NODE_TEST_WORKERS: "1"
-      CARGO_SOURCE_RSPROXY_SPARSE_REGISTRY: "sparse+https://index.crates.io/"
     steps:
       - name: Checkout CrabKit
         uses: actions/checkout@v4
@@ -81,6 +80,20 @@ jobs:
 
       - name: Install locked npm dependencies
         run: npm ci
+
+      - name: Configure hosted Cargo registry
+        shell: pwsh
+        run: |
+          $config = Join-Path $env:GITHUB_WORKSPACE '.cargo\config.toml'
+          $text = [System.IO.File]::ReadAllText($config)
+          $from = 'registry = "sparse+https://rsproxy.cn/index/"'
+          $to = 'registry = "sparse+https://index.crates.io/"'
+          $matches = [regex]::Matches($text, [regex]::Escape($from)).Count
+          if ($matches -ne 1) { throw "Expected one checked-in rsproxy source URL, found $matches." }
+          $text = $text.Replace($from, $to)
+          [System.IO.File]::WriteAllText($config, $text, [System.Text.UTF8Encoding]::new($false))
+          if ($text.Contains($from) -or -not $text.Contains($to)) { throw 'Hosted Cargo registry rewrite did not apply.' }
+          Write-Output 'Hosted Cargo source URL: sparse+https://index.crates.io/'
 
       - name: Fetch locked Cargo dependencies
         run: cargo fetch --locked --target x86_64-pc-windows-msvc

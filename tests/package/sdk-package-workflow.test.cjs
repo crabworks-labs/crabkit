@@ -33,3 +33,13 @@ test('workflow_dispatch uploads only the verified npm tarball and receipt', () =
     path.join(workflowDir, 'release-sdk.yml'),
   ]) assert.equal(fs.existsSync(retired), false, `retired ZIP route remains: ${retired}`)
 })
+
+test('hosted Cargo registry configuration is applied before the first fetch', () => {
+  const workflow = fs.readFileSync(path.join(root, '.github', 'workflows', 'sdk-ci.yml'), 'utf8')
+  const configureIndex = workflow.indexOf('Configure hosted Cargo registry')
+  const fetchIndex = workflow.indexOf('Fetch locked Cargo dependencies')
+  assert.ok(configureIndex >= 0 && configureIndex < fetchIndex)
+  assert.match(workflow, /registry = "sparse\+https:\/\/rsproxy\.cn\/index\/"/)
+  assert.match(workflow, /registry = "sparse\+https:\/\/index\.crates\.io\/"/)
+  assert.doesNotMatch(workflow, /CARGO_SOURCE_RSPROXY_SPARSE_REGISTRY/)
+})
