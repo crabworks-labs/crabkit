@@ -86,14 +86,15 @@ jobs:
         run: |
           $config = Join-Path $env:GITHUB_WORKSPACE '.cargo\config.toml'
           $text = [System.IO.File]::ReadAllText($config)
-          $from = 'registry = "sparse+https://rsproxy.cn/index/"'
-          $to = 'registry = "sparse+https://index.crates.io/"'
-          $matches = [regex]::Matches($text, [regex]::Escape($from)).Count
-          if ($matches -ne 1) { throw "Expected one checked-in rsproxy source URL, found $matches." }
-          $text = $text.Replace($from, $to)
+          $sourcePattern = '(?ms)^\[source\.crates-io\]\r?\nreplace-with = "rsproxy-sparse"\r?\n\r?\n\[source\.rsproxy-sparse\]\r?\nregistry = "sparse\+https://rsproxy\.cn/index/"\r?\n\r?\n'
+          $matches = [regex]::Matches($text, $sourcePattern).Count
+          if ($matches -ne 1) { throw "Expected one checked-in rsproxy source replacement block, found $matches." }
+          $text = [regex]::Replace($text, $sourcePattern, '', 1)
           [System.IO.File]::WriteAllText($config, $text, [System.Text.UTF8Encoding]::new($false))
-          if ($text.Contains($from) -or -not $text.Contains($to)) { throw 'Hosted Cargo registry rewrite did not apply.' }
-          Write-Output 'Hosted Cargo source URL: sparse+https://index.crates.io/'
+          if ($text -match 'rsproxy-sparse|replace-with' -or -not $text.Contains('[http]') -or -not $text.Contains('[net]')) {
+            throw 'Hosted Cargo source replacement removal did not apply.'
+          }
+          Write-Output 'Hosted Cargo source replacement removed; Cargo will use crates.io.'
 
       - name: Fetch locked Cargo dependencies
         run: cargo fetch --locked --target x86_64-pc-windows-msvc
