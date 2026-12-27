@@ -133,6 +133,7 @@ test('runtime, assets and style compiler compile and test after copying only the
     recursive: true, errorOnExist: true, force: false,
   })
   fs.copyFileSync(path.join(ROOT, 'Cargo.lock'), path.join(work, 'Cargo.lock'))
+  fs.appendFileSync(path.join(work, 'Cargo.toml'), '\n[profile.dev]\ndebug = 0\n')
   const fontDirectory = path.join(out, 'test-fonts')
   fs.mkdirSync(fontDirectory)
   const fonts = []
@@ -146,7 +147,7 @@ test('runtime, assets and style compiler compile and test after copying only the
     fonts.push({ path: name, size: after.length, sha256: crypto.createHash('sha256').update(after).digest('hex') })
   }
   fs.writeFileSync(path.join(out, 'test-fonts.json'), JSON.stringify(fonts, null, 2) + '\n', { flag: 'wx' })
-  fs.writeFileSync(path.join(work, 'Cargo.toml'), '[workspace]\nmembers = ["crates/crabkit-assets", "crates/crabkit-runtime", "crates/crabkit-stylec", "crates/crabkit-audio"]\nresolver = "3"\n\n[profile.dev]\ndebug = 0\n\n[workspace.lints.rust]\nwarnings = "deny"\n')
+  fs.copyFileSync(path.join(ROOT, 'Cargo.toml'), path.join(work, 'Cargo.toml'))
   assert.equal(fs.existsSync(path.join(work, 'src')), false)
   assert.equal(fs.existsSync(path.join(work, 'ui')), false)
   assert.equal(fs.existsSync(path.join(work, 'tools')), false)

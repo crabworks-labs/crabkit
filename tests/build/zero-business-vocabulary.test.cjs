@@ -20,7 +20,7 @@ const BUSINESS_TERMS = Object.freeze([
 
 // Generated or vendored trees are not authored by this repository. Everything else, including the
 // lock files and CI configuration, is scanned.
-const SKIPPED_DIRECTORIES = new Set(['node_modules', 'target', '.artifacts', '.git'])
+const SKIPPED_DIRECTORIES = new Set(['node_modules', 'target', '.artifacts', '.git', '.superpowers'])
 
 function authoredTextFiles(directory) {
   const files = []
