@@ -133,7 +133,6 @@ test('runtime, assets and style compiler compile and test after copying only the
     recursive: true, errorOnExist: true, force: false,
   })
   fs.copyFileSync(path.join(ROOT, 'Cargo.lock'), path.join(work, 'Cargo.lock'))
-  fs.appendFileSync(path.join(work, 'Cargo.toml'), '\n[profile.dev]\ndebug = 0\n')
   const fontDirectory = path.join(out, 'test-fonts')
   fs.mkdirSync(fontDirectory)
   const fonts = []
@@ -148,6 +147,7 @@ test('runtime, assets and style compiler compile and test after copying only the
   }
   fs.writeFileSync(path.join(out, 'test-fonts.json'), JSON.stringify(fonts, null, 2) + '\n', { flag: 'wx' })
   fs.copyFileSync(path.join(ROOT, 'Cargo.toml'), path.join(work, 'Cargo.toml'))
+  fs.appendFileSync(path.join(work, 'Cargo.toml'), '\n[profile.dev]\ndebug = 0\n')
   assert.equal(fs.existsSync(path.join(work, 'src')), false)
   assert.equal(fs.existsSync(path.join(work, 'ui')), false)
   assert.equal(fs.existsSync(path.join(work, 'tools')), false)

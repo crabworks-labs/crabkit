@@ -43,6 +43,13 @@ test('layout seal and fragment probes allocate their evidence under the same sel
   assert.deepEqual(allocations, [path.join(target, 'tmp/fragment-layout-')])
 })
 
+test('detached runtime fixture copies the workspace manifest before appending its dev profile', () => {
+  const source = fs.readFileSync(path.join(root, 'tests/runtime/runtime-source-package.test.cjs'), 'utf8')
+  const copyManifest = source.indexOf("fs.copyFileSync(path.join(ROOT, 'Cargo.toml'), path.join(work, 'Cargo.toml'))")
+  const appendProfile = source.indexOf("fs.appendFileSync(path.join(work, 'Cargo.toml'),")
+  assert.ok(copyManifest >= 0 && appendProfile > copyManifest, 'copy workspace Cargo.toml before appending the detached dev profile')
+})
+
 function sourceVerification({ failed = false, drift = false, unreadable = false, missing = false, short = false, launchError = false } = {}) {
   const file = path.join(__dirname, '../../tests/runtime/runtime-source-package.test.cjs')
   const registered = new Map(), records = []
@@ -60,7 +67,7 @@ function sourceVerification({ failed = false, drift = false, unreadable = false,
   let compiled = false
   const fakeFs = {
     ...fs,
-    mkdirSync() {}, cpSync() {}, copyFileSync() {},
+    mkdirSync() {}, cpSync() {}, copyFileSync() {}, appendFileSync() {},
     mkdtempSync: prefix => prefix + 'controlled',
     writeFileSync: (file, text) => records.push({ file, text }),
     existsSync: file => file.startsWith(path.join(selected, 'release')) && !(missing && file.endsWith('crabkit-native.exe')),
