@@ -221,7 +221,8 @@ pub struct ImageSpec<'a> {
 fn text_sig(spec: &LineSpec<'_>) -> u64 {
     let mut h = DefaultHasher::new();
     spec.text.hash(&mut h);
-    for v in spec.origin {
+    let (_, phase) = origin_anchor_phase(spec.origin);
+    for v in phase {
         v.to_bits().hash(&mut h);
     }
     spec.font_size.to_bits().hash(&mut h);
@@ -235,7 +236,7 @@ fn text_sig(spec: &LineSpec<'_>) -> u64 {
         run.baseline.to_bits().hash(&mut h);
         run.glyphs.len().hash(&mut h);
         for glyph in &run.glyphs {
-            let physical = glyph.physical((spec.origin[0], spec.origin[1] + run.baseline), 1.0);
+            let physical = glyph.physical((phase[0], phase[1] + run.baseline), 1.0);
             physical.cache_key.hash(&mut h);
             physical.x.hash(&mut h);
             physical.y.hash(&mut h);
@@ -245,6 +246,12 @@ fn text_sig(spec: &LineSpec<'_>) -> u64 {
         }
     }
     h.finish()
+}
+
+/// 将物理坐标拆成整像素平移锚点和用于 subpixel shaping 的相位。
+fn origin_anchor_phase(origin: [f32; 2]) -> ([f32; 2], [f32; 2]) {
+    let anchor = [origin[0].floor(), origin[1].floor()];
+    (anchor, [origin[0] - anchor[0], origin[1] - anchor[1]])
 }
 
 /// 着色签名（颜色 + span 序列：变了只重建实例，不必重排）
@@ -283,6 +290,8 @@ pub(crate) struct LineSlot {
     /// 着色签名是否有效（false = 需要重着色）
     has_paint: bool,
     paint_sig: u64,
+    /// 整数物理像素锚点；shaped rectangles are stored relative to it.
+    anchor: [f32; 2],
     pub(crate) capacity: u32,
     pub(crate) used: u32,
     pub(crate) offset: u32,
@@ -298,6 +307,7 @@ impl LineSlot {
             text_sig: 0,
             has_paint: false,
             paint_sig: 0,
+            anchor: [0.0; 2],
             capacity: 0,
             used: 0,
             offset: 0,
@@ -309,7 +319,7 @@ impl LineSlot {
     /// 由 shaping 缓存 + 行色/span 序列重建实例数组（`used` 之外退化填充）。
     /// 逐字形查 span：起点字节落在 `[span.start, 下一 span.start)` → span 色，
     /// 否则行色；`spans` 必须按起点升序。
-    fn colorize(&mut self, color: [f32; 4], spans: &[(usize, [f32; 4])]) {
+    fn colorize(&mut self, color: [f32; 4], spans: &[(usize, [f32; 4])], anchor: [f32; 2]) {
         let prev_used = self.used;
         let used = self.shaped.len() as u32;
         for (i, q) in self.shaped.iter().enumerate() {
@@ -321,7 +331,7 @@ impl LineSlot {
                 }
             });
             self.instances[i] = QuadInstance {
-                rect: q.rect,
+                rect: [q.rect[0] + anchor[0], q.rect[1] + anchor[1], q.rect[2], q.rect[3]],
                 color: c,
                 uv: q.uv,
             };
@@ -440,7 +450,7 @@ impl Scene {
             // 保持 has_text=false：下一帧 set_lines 会重试（场景缩小后即可恢复）。
             for (i, slot) in self.lines.iter_mut().enumerate() {
                 slot.shaped.clear();
-                slot.colorize([0.0; 4], &[]);
+                slot.colorize([0.0; 4], &[], [0.0; 2]);
                 slot.has_text = false;
                 slot.has_paint = false;
                 if let Some(d) = self.dirty.get_mut(i) {
@@ -486,12 +496,13 @@ impl Scene {
         }
 
         for (i, spec) in specs.iter().enumerate() {
+            let (anchor, phase) = origin_anchor_phase(spec.origin);
             let tsig = text_sig(spec);
             let psig = paint_sig(spec);
             let slot = &mut lines[i];
             let text_changed = !(slot.has_text && slot.text_sig == tsig);
             if text_changed {
-                shape_line(buffer, font_system, swash, atlas, queue, spec, scratch);
+                shape_line(buffer, font_system, swash, atlas, queue, spec, phase, scratch);
                 // 容量单调增长（翻倍到 ≥ 需要值，下限 MIN_LINE_CAPACITY）；增长令
                 // 后续行偏移平移 → layout_dirty 整块重传
                 let used = scratch.len() as u32;
@@ -511,15 +522,18 @@ impl Scene {
                 slot.has_text = true;
                 stats.shaped_lines += 1;
             }
-            // 重着色：颜色变（或刚重排过）→ 由 shaping 缓存重建实例
-            if text_changed || !(slot.has_paint && slot.paint_sig == psig) {
-                slot.colorize(spec.color, spec.spans);
+            // 重着色或移动锚点：由 shaping 缓存重建实例，整数平移不必重排。
+            let anchor_changed = slot.anchor != anchor;
+            let paint_changed = !(slot.has_paint && slot.paint_sig == psig);
+            if text_changed || anchor_changed || paint_changed {
+                slot.colorize(spec.color, spec.spans, anchor);
+                slot.anchor = anchor;
                 slot.paint_sig = psig;
                 slot.has_paint = true;
                 dirty[i] = true;
                 stats.dirty_slots += 1;
                 stats.upload_bytes += slot.capacity as u64 * QuadInstance::STRIDE as u64;
-                if !text_changed {
+                if !text_changed && paint_changed {
                     stats.painted_lines += 1;
                 }
             }
@@ -705,11 +719,12 @@ fn shape_line(
     atlas: &mut GlyphAtlas,
     queue: &Queue,
     spec: &LineSpec<'_>,
+    phase: [f32; 2],
     out: &mut Vec<ShapedQuad>,
 ) {
     out.clear();
     if let Some(run) = spec.shaped {
-        raster_glyphs(&run.glyphs, spec.origin, run.baseline, font_system, swash, atlas, queue, out);
+        raster_glyphs(&run.glyphs, phase, run.baseline, font_system, swash, atlas, queue, out);
         return;
     }
     // 只对空文本早退：颜色（含 alpha=0 全透明）不参与 text_sig，
@@ -729,7 +744,7 @@ fn shape_line(
     );
     buffer.shape_until_scroll(font_system, false);
     for run in buffer.layout_runs() {
-        raster_glyphs(run.glyphs, spec.origin, run.line_y, font_system, swash, atlas, queue, out);
+        raster_glyphs(run.glyphs, phase, run.line_y, font_system, swash, atlas, queue, out);
     }
 }
 

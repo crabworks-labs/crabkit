@@ -7,7 +7,7 @@ mod paths;
 use std::{collections::BTreeSet, path::Path};
 use cosmic_text::{Align, Attrs, Buffer, Color, Ellipsize, EllipsizeHeightLimit, Family,
     FontSystem, LayoutGlyph, Metrics, Shaping, SwashCache, Weight, Wrap, fontdb};
-use crabkit_runtime::{render::{Renderer, Scene, SceneDraw}, vline::{AbsRect, Painted,
+use crabkit_runtime::{render::{LineSpec, Renderer, Scene, SceneDraw, ShapedRun}, vline::{AbsRect, Painted,
     StyleSet, Tree, VLayout, parse_ops, paint::{PaintOp, paint, to_line_spec},
     sheet::ThemeKind, style::{TextOverflowKind, WhiteSpaceKind}}};
 
@@ -382,9 +382,93 @@ fn render(painted: &Painted, font: &mut FontSystem, dpi: f32, decorations: bool)
     (width, pixels)
 }
 
+fn render_existing_scene(renderer: &mut Renderer, scene: &mut Scene) -> BTreeSet<(i32, i32)> {
+    renderer.set_clear([1.0; 4]);
+    renderer.set_draw_order(vec![SceneDraw::Text(0)]);
+    renderer.ensure_offscreen();
+    renderer.upload(scene);
+    renderer.draw(renderer.offscreen_view());
+    renderer.poll_wait();
+    let (width, _, pixels) = renderer.read_offscreen();
+    ink(width, &pixels)
+}
+
 fn ink(width: u32, pixels: &[u8]) -> BTreeSet<(i32, i32)> {
     pixels.chunks_exact(4).enumerate().filter(|(_, pixel)| pixel[..3].iter().any(|value| *value < 255))
         .map(|(index, _)| ((index % width as usize) as i32, (index / width as usize) as i32)).collect()
+}
+
+#[test]
+fn integer_physical_translation_reuses_scene_shape_and_moves_all_ink() {
+    let mut font = fonts();
+    let mut renderer = Renderer::new_offscreen((VIEW.0 * 2.0) as u32, (VIEW.1 * 2.0) as u32);
+    let mut scene = Scene::new(&mut font);
+    let mut swash = SwashCache::new();
+    let family = vec![FAMILY.to_string()];
+    let mut line = LineSpec::new("phase cache 中文", [72.25, 84.5], [0.0, 0.0, 0.0, 1.0]);
+    line.font_size = 32.0;
+    line.line_height = 48.0;
+    line.family = &family;
+
+    scene.set_lines(&renderer.queue, &mut font, &mut swash, &mut renderer.atlas, std::slice::from_ref(&line));
+    assert_eq!(scene.stats.shaped_lines, 1);
+    let before = render_existing_scene(&mut renderer, &mut scene);
+
+    line.origin = [91.25, 96.5];
+    scene.set_lines(&renderer.queue, &mut font, &mut swash, &mut renderer.atlas, std::slice::from_ref(&line));
+    assert_eq!(scene.stats.shaped_lines, 0, "integer-pixel translation must not reshape");
+    let after = render_existing_scene(&mut renderer, &mut scene);
+
+    let translated = before.iter().map(|&(x, y)| (x + 19, y + 12)).collect::<BTreeSet<_>>();
+    assert_eq!(after, translated, "cached glyph ink must move by the requested physical integer delta");
+
+    line.origin = [91.75, 96.5];
+    scene.set_lines(&renderer.queue, &mut font, &mut swash, &mut renderer.atlas, std::slice::from_ref(&line));
+    assert_eq!(scene.stats.shaped_lines, 1, "a changed fractional phase must reshape");
+
+    line.color = [0.1, 0.2, 0.3, 1.0];
+    scene.set_lines(&renderer.queue, &mut font, &mut swash, &mut renderer.atlas, std::slice::from_ref(&line));
+    assert_eq!(scene.stats.shaped_lines, 0, "color-only changes must not reshape");
+    assert_eq!(scene.stats.painted_lines, 1, "color-only changes must recolor the cached glyphs");
+
+    line.font_size = 34.0;
+    scene.set_lines(&renderer.queue, &mut font, &mut swash, &mut renderer.atlas, std::slice::from_ref(&line));
+    assert_eq!(scene.stats.shaped_lines, 1, "font-size changes must reshape");
+
+    let family_with_fallback = vec![FAMILY.to_string(), "serif".to_string()];
+    line.family = &family_with_fallback;
+    scene.set_lines(&renderer.queue, &mut font, &mut swash, &mut renderer.atlas, std::slice::from_ref(&line));
+    assert_eq!(scene.stats.shaped_lines, 1, "font-family changes must reshape");
+}
+
+#[test]
+fn integer_translation_reuses_already_shaped_run() {
+    let mut font = fonts();
+    let mut renderer = Renderer::new_offscreen((VIEW.0 * 2.0) as u32, (VIEW.1 * 2.0) as u32);
+    let mut scene = Scene::new(&mut font);
+    let mut swash = SwashCache::new();
+    let family = vec![FAMILY.to_string()];
+    let text = "already shaped 中文";
+    let buffer = reference(&mut font, text, None, 1.0, Wrap::None, false);
+    let layout = buffer.layout_runs().next().expect("reference text has a layout run");
+    let shaped = ShapedRun {
+        glyphs: layout.glyphs.to_vec(),
+        baseline: layout.line_y - layout.line_top,
+    };
+    let mut line = LineSpec::new(text, [72.25, 84.5], [0.0, 0.0, 0.0, 1.0]);
+    line.family = &family;
+    line.shaped = Some(&shaped);
+
+    scene.set_lines(&renderer.queue, &mut font, &mut swash, &mut renderer.atlas, std::slice::from_ref(&line));
+    assert_eq!(scene.stats.shaped_lines, 1);
+    let before = render_existing_scene(&mut renderer, &mut scene);
+
+    line.origin = [91.25, 96.5];
+    scene.set_lines(&renderer.queue, &mut font, &mut swash, &mut renderer.atlas, std::slice::from_ref(&line));
+    assert_eq!(scene.stats.shaped_lines, 0, "integer translation of a ShapedRun must not rerasterize glyph positions");
+    let after = render_existing_scene(&mut renderer, &mut scene);
+    let translated = before.iter().map(|&(x, y)| (x + 19, y + 12)).collect::<BTreeSet<_>>();
+    assert_eq!(after, translated, "pre-shaped glyph ink must move by the requested physical integer delta");
 }
 
 #[test]

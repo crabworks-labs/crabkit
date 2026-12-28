@@ -156,6 +156,16 @@ impl Painted {
 pub const DEFAULT_TEXT: [f32; 4] = [0.85, 0.87, 0.92, 1.0];
 pub const DEFAULT_FONT_SIZE: f32 = 24.0;
 
+#[cfg(test)]
+std::thread_local! {
+    static PAINT_SHAPING_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+fn record_paint_shape() {
+    PAINT_SHAPING_CALLS.with(|calls| calls.set(calls.get() + 1));
+}
+
 /// 背景/文本都按 DFS 先序收集（父在前 → 子盖在父上，天然 z-order），
 /// 但**正 z-index / fixed 定位的子树**先摘出常规流，等全帧画完再按
 /// (z, 声明序) 统一压到最上层——见 `Raised`。
@@ -191,6 +201,7 @@ pub fn paint_with_form_traced(
 ) -> Painted {
     let mut out = Painted::default();
     let Some(root) = tree.root else { return out };
+    let mut conservative_bounds = ConservativePaintBoundsCache::new();
     // 根节点恒为一个层叠上下文；`raised_from` 由 `paint_frame` 在**根 frame 的
     // 常规流画完时**登记（= 全局浮层层的起点，`split_raised` 依赖它）。
     paint_frame(
@@ -204,6 +215,7 @@ pub fn paint_with_form_traced(
         trace.as_deref_mut(),
         &mut out,
         form,
+        &mut conservative_bounds,
     );
     coalesce_rounded_scopes(&mut out,trace.as_deref_mut());
     fold_single_quad_opacity(&mut out, trace);
@@ -628,6 +640,7 @@ fn paint_frame(
     mut trace: Option<&mut PaintRanges>,
     out: &mut Painted,
     form: Option<&FormPaint>,
+    conservative_bounds: &mut ConservativePaintBoundsCache,
 ) {
     let opacity = tree.get(frame_id).and_then(|node| node.style.opacity).unwrap_or(1.0);
     if opacity <= 0.0 || !layout.transform_visible(frame_id) {
@@ -661,13 +674,14 @@ fn paint_frame(
         trace.as_deref_mut(),
         out,
         form,
+        conservative_bounds,
     );
     if is_root {
         // 全局浮层层起点：此后画的全部是根 frame 的正 z 子上下文（及其后代）
         out.raised_from = out.order.len();
     }
     for c in ctxs.iter().filter(|c| c.z > 0) {
-        paint_child_context(tree, layout, font, frame_id, c.id, alpha, clip, trace.as_deref_mut(), out, form);
+        paint_child_context(tree, layout, font, frame_id, c.id, alpha, clip, trace.as_deref_mut(), out, form, conservative_bounds);
     }
     if grouped { out.order.push(PaintOp::PopOpacity); }
     if transformed { out.order.push(PaintOp::PopTransform); }
@@ -679,7 +693,7 @@ fn paint_frame(
 fn paint_child_context(
     tree: &Tree, layout: &VLayout, font: &mut FontSystem, frame: u32, child: u32,
     alpha: f32, clip: Option<[f32; 4]>, trace: Option<&mut PaintRanges>,
-    out: &mut Painted, form: Option<&FormPaint>,
+    out: &mut Painted, form: Option<&FormPaint>, conservative_bounds: &mut ConservativePaintBoundsCache,
 ) {
     let rounded=frame_path(tree,frame,child).into_iter().rev().filter(|id|*id!=child)
         .filter_map(|id| rounded_clip(tree,layout,id)).collect::<Vec<_>>();
@@ -687,7 +701,7 @@ fn paint_child_context(
     let (_, inherited) = frame_path_state_from(tree, &layout.rects, frame, child, alpha, clip);
     // 摘出的正/负上下文都恢复同一条祖先裁剪链，画完还给所属 frame。
     if inherited != clip { out.order.push(PaintOp::Clip(inherited)); }
-    paint_frame(tree, layout, font, child, alpha, inherited, false, trace, out, form);
+    paint_frame(tree, layout, font, child, alpha, inherited, false, trace, out, form, conservative_bounds);
     if inherited != clip { out.order.push(PaintOp::Clip(clip)); }
     for _ in rounded { out.order.push(PaintOp::PopRoundedClip); }
 }
@@ -756,6 +770,90 @@ fn intersect_rects(a: [f32; 4], b: [f32; 4]) -> Option<[f32; 4]> {
 /// 即可判定前后（后画者覆盖先画者）。
 pub type PaintRanges = Vec<(u32, usize, usize)>;
 
+type ConservativePaintBoundsCache = std::collections::HashMap<u32, Option<AbsRect>>;
+
+fn conservative_subtree_paint_bounds(
+    tree: &Tree,
+    layout: &VLayout,
+    id: u32,
+    cache: &mut ConservativePaintBoundsCache,
+) -> Option<AbsRect> {
+    if let Some(cached) = cache.get(&id) {
+        return *cached;
+    }
+    let result = (|| {
+        let node = tree.get(id)?;
+        let rect = *layout.rects.get(&id)?;
+        if !finite_paint_rect(rect)
+            || node.style.position.is_some()
+            || node.style.transform.is_some()
+            || creates_stacking_context(node)
+            || !node.style.box_shadow.is_empty()
+            || (node.style.outline.solid && node.style.outline.width > 0.0)
+            || matches!(node.tag.as_str(), "img" | "image" | "svg" | "canvas" | "video")
+            || matches!(node.tag.as_str(), "input" | "textarea" | "select")
+        {
+            return None;
+        }
+
+        let clips_self_text = |overflow| {
+            matches!(
+                overflow,
+                Some(crate::vline::style::OverflowKind::Hidden
+                    | crate::vline::style::OverflowKind::Clip
+                    | crate::vline::style::OverflowKind::Scroll
+                    | crate::vline::style::OverflowKind::Auto)
+            )
+        };
+        let mut bounds = rect;
+        if !node.text.is_empty() {
+            // Without an element-owned clip, glyph overhang/nowrap text can escape
+            // the measured node box. The inherited clip alone is not a proof.
+            if !clips_self_text(node.style.overflow_x) && !clips_self_text(node.style.overflow_y) {
+                return None;
+            }
+            let text_rect = layout.text_rects.get(&id).copied()
+                .or_else(|| layout.content_rect(id)).unwrap_or(rect);
+            bounds = union_paint_bounds(bounds, text_rect)?;
+        }
+        for child in &node.children {
+            let child_bounds = conservative_subtree_paint_bounds(tree, layout, *child, cache)?;
+            bounds = union_paint_bounds(bounds, child_bounds)?;
+        }
+        Some(bounds)
+    })();
+    cache.insert(id, result);
+    result
+}
+
+fn finite_paint_rect(rect: AbsRect) -> bool {
+    [rect.x, rect.y, rect.w, rect.h].into_iter().all(f32::is_finite)
+        && rect.w >= 0.0
+        && rect.h >= 0.0
+        && (rect.x + rect.w).is_finite()
+        && (rect.y + rect.h).is_finite()
+}
+
+fn union_paint_bounds(a: AbsRect, b: AbsRect) -> Option<AbsRect> {
+    if !finite_paint_rect(a) || !finite_paint_rect(b) {
+        return None;
+    }
+    let x = a.x.min(b.x);
+    let y = a.y.min(b.y);
+    let right = (a.x + a.w).max(b.x + b.w);
+    let bottom = (a.y + a.h).max(b.y + b.h);
+    Some(AbsRect { x, y, w: right - x, h: bottom - y })
+}
+
+fn inflate_paint_bounds(rect: AbsRect, guard: f32) -> AbsRect {
+    AbsRect {
+        x: rect.x - guard,
+        y: rect.y - guard,
+        w: rect.w + guard * 2.0,
+        h: rect.h + guard * 2.0,
+    }
+}
+
 /// 常规流遍历（**不跨越上下文边界**）：画本节点自身盒面与「非上下文后代」。
 ///
 /// `skip` = 本 frame 直接拥有的子上下文（它们由 `paint_frame` 在常规流之后单独绘制，
@@ -773,6 +871,7 @@ fn walk_flow(
     mut trace: Option<&mut PaintRanges>,
     out: &mut Painted,
     form: Option<&FormPaint>,
+    conservative_bounds: &mut ConservativePaintBoundsCache,
 ) {
     let start = out.order.len();
     walk_inner(
@@ -786,6 +885,7 @@ fn walk_flow(
         trace.as_deref_mut(),
         out,
         form,
+        conservative_bounds,
     );
     if let Some(t) = trace {
         t.push((id, start, out.order.len()));
@@ -804,10 +904,31 @@ fn walk_inner(
     mut trace: Option<&mut PaintRanges>,
     out: &mut Painted,
     form: Option<&FormPaint>,
+    conservative_bounds: &mut ConservativePaintBoundsCache,
 ) {
     let Some(node) = tree.get(id) else { return };
     if !layout.transform_visible(id) { return; }
     let Some(rect) = layout.rects.get(&id) else { return };
+    if let Some(inherited_clip) = clip
+        && trace.is_none()
+        && form.is_none()
+        && inherited_clip.iter().all(|value| value.is_finite())
+        && inherited_clip[2] > 0.0
+        && inherited_clip[3] > 0.0
+    {
+        let clip_rect = AbsRect {
+            x: inherited_clip[0],
+            y: inherited_clip[1],
+            w: inherited_clip[2],
+            h: inherited_clip[3],
+        };
+        if !rects_overlap(*rect, clip_rect)
+            && let Some(bounds) = conservative_subtree_paint_bounds(tree, layout, id, conservative_bounds)
+            && !rects_overlap(inflate_paint_bounds(bounds, 1.0), clip_rect)
+        {
+            return;
+        }
+    }
     // 零尺寸盒子自身不可见（vueuc 的 v-binder 定位壳就是 height:0），但 CSS
     // 的 overflow 默认可见——绝对定位的后代仍会溢出它照常绘制。只跳过自身
     // 盒面，不能连子树一起剪掉（浮层内容全挂在这类壳下面）。
@@ -920,7 +1041,7 @@ fn walk_inner(
     }
     // 负层属于最近的 frame：在它自身背景/边框之后、常规流内容之前落笔。
     for context in contexts_of(layout, id).iter().filter(|context| context.z < 0) {
-        paint_child_context(tree, layout, font, id, context.id, alpha, clip, trace.as_deref_mut(), out, form);
+        paint_child_context(tree, layout, font, id, context.id, alpha, clip, trace.as_deref_mut(), out, form, conservative_bounds);
     }
     let rounded=rounded_clip(tree,layout,id);
     if let Some(boundary)=rounded { out.order.push(PaintOp::PushRoundedClip(boundary)); }
@@ -1022,6 +1143,8 @@ fn walk_inner(
                     && buffer.layout_runs().any(|run| run.line_w > content_w);
                 if ellipsis {
                     buffer.set_ellipsize(Ellipsize::End(EllipsizeHeightLimit::Lines(1)));
+                    #[cfg(test)]
+                    record_paint_shape();
                     buffer.shape_until_scroll(font, false);
                 }
                 let overflow_clip = child_clip_rect(node, *rect, clip);
@@ -1067,6 +1190,8 @@ fn walk_inner(
                 // 需要真正换行的容器（段落文本）由 Node 自身多行测量给出高，不受影响。
                 buffer.set_size(Some(content_w + 1.0), None);
                 buffer.set_text(&node.text, &attrs_for_style(&node.style), Shaping::Advanced, None);
+                #[cfg(test)]
+                record_paint_shape();
                 buffer.shape_until_scroll(font, false);
                 paint_document_selection(tree, id, &buffer, text_box, alpha, out);
                 let runs: Vec<(String, f32, crate::render::ShapedRun)> = buffer.layout_runs().filter_map(|run| {
@@ -1138,6 +1263,7 @@ fn walk_inner(
                 trace.as_deref_mut(),
                 out,
                 form,
+                conservative_bounds,
             );
         } else {
             walk_flow(
@@ -1151,6 +1277,7 @@ fn walk_inner(
                 trace.as_deref_mut(),
                 out,
                 form,
+                conservative_bounds,
             );
         }
     }
@@ -1687,6 +1814,8 @@ pub(crate) fn static_text_buffer(
     buffer.set_size(width, None);
     buffer.set_text(&text, &attrs_for_style(&node.style),
         Shaping::Advanced, Some(Align::Left));
+    #[cfg(test)]
+    record_paint_shape();
     buffer.shape_until_scroll(font, false);
     Some(buffer)
 }
@@ -2758,6 +2887,149 @@ mod tests {
         assert_eq!(at(60, 10), &[255, 255, 255], "raised background must be clipped outside ancestor");
         assert_eq!(at(72, 10), &[255, 255, 255], "raised shadow must be clipped outside ancestor");
         assert_eq!(at(95, 10), &[0, 0, 255], "next root sibling must not inherit the previous clip");
+    }
+
+    fn clipped_text_fixture(parent_clip: bool, child_styles: &[&str], text: &str) -> Tree {
+        let mut ops = vec![
+            "c\x1f1\x1fROOT".to_owned(),
+            "y\x1f1\x1fwidth\x1f240px".to_owned(),
+            "y\x1f1\x1fheight\x1f100px".to_owned(),
+            "i\x1f2\x1f1\x1f-".to_owned(),
+            "c\x1f2\x1fdiv".to_owned(),
+            "y\x1f2\x1fwidth\x1f40px".to_owned(),
+            "y\x1f2\x1fheight\x1f40px".to_owned(),
+        ];
+        if parent_clip {
+            ops.push("y\x1f2\x1foverflow\x1fhidden".to_owned());
+        }
+        ops.extend([
+            "i\x1f3\x1f2\x1f-".to_owned(),
+            "c\x1f3\x1fdiv".to_owned(),
+        ]);
+        for declaration in child_styles {
+            let (property, value) = declaration.split_once(':').expect("CSS test declaration");
+            ops.push(format!("y\x1f3\x1f{property}\x1f{value}"));
+        }
+        ops.push(format!("s\x1f3\x1f{text}"));
+        let mut tree = Tree::test_with_naive();
+        tree.replay(&parse_ops(&ops.join("\x1e")));
+        tree
+    }
+
+    fn paint_clipped_text_fixture(
+        parent_clip: bool,
+        child_styles: &[&str],
+        text: &str,
+    ) -> (Painted, usize, [f32; 4]) {
+        let tree = clipped_text_fixture(parent_clip, child_styles, text);
+        let layout = VLayout::build(&tree, 240.0, 100.0).expect("clip fixture layout");
+        let rect = layout.rects.get(&3).expect("text node rect");
+        let text_rect = [rect.x, rect.y, rect.w, rect.h];
+        // `static_text_buffer` shapes in the paint path too; exclude the earlier
+        // layout-measure pass by resetting after VLayout has been built.
+        PAINT_SHAPING_CALLS.with(|calls| calls.set(0));
+        let painted = paint(&tree, &layout, &mut FontSystem::new());
+        let shape_calls = PAINT_SHAPING_CALLS.with(std::cell::Cell::get);
+        (painted, shape_calls, text_rect)
+    }
+
+    fn painted_text_order(painted: &Painted) -> Vec<String> {
+        painted.order.iter().filter_map(|op| match op {
+            PaintOp::Text(index) => Some(painted.texts[*index].text.clone()),
+            _ => None,
+        }).collect()
+    }
+
+    #[test]
+    fn off_clip_subtree_skips_safe_clipped_text_shaping() {
+        let safe_text_style = [
+            "width:100px",
+            "height:30px",
+            "margin-left:100px",
+            "overflow:hidden",
+            "white-space:nowrap",
+        ];
+        let (baseline, baseline_calls, baseline_rect) =
+            paint_clipped_text_fixture(false, &safe_text_style, "offclip");
+        assert!(baseline_rect[0] >= 40.0, "fixture text node must be outside the ancestor clip: {baseline_rect:?}");
+        assert!(baseline_calls > 0, "unclipped baseline must shape its visible text");
+        assert_eq!(baseline.texts.iter().map(|draw| draw.text.as_str()).collect::<Vec<_>>(), ["offclip"]);
+
+        let (clipped, clipped_calls, clipped_rect) =
+            paint_clipped_text_fixture(true, &safe_text_style, "offclip");
+        assert!(clipped_rect[0] >= 40.0, "fixture text node must remain outside the ancestor clip: {clipped_rect:?}");
+        assert_eq!(clipped_calls, 0, "safe subtree fully outside inherited clip must short-circuit before shaping");
+        assert!(clipped.texts.is_empty(), "clipped-out text must not produce a draw");
+    }
+
+    #[test]
+    fn off_clip_subtree_keeps_unsafe_paint_cases() {
+        let fixed_styles = [
+            "position:fixed",
+            "left:100px",
+            "top:0px",
+            "width:100px",
+            "height:30px",
+            "overflow:hidden",
+        ];
+        let (_fixed, fixed_calls, fixed_rect) =
+            paint_clipped_text_fixture(true, &fixed_styles, "fixed");
+        assert!(fixed_rect[0] >= 40.0, "fixed fixture must sit outside the ancestor clip: {fixed_rect:?}");
+        assert!(fixed_calls > 0, "fixed-position descendants must retain the old shaping path");
+
+        let transform_styles = [
+            "width:100px",
+            "height:30px",
+            "margin-left:100px",
+            "overflow:hidden",
+            "transform:translateX(5px)",
+        ];
+        let (transformed, transformed_calls, transformed_rect) =
+            paint_clipped_text_fixture(true, &transform_styles, "transformed");
+        let (transform_baseline, _, _) =
+            paint_clipped_text_fixture(false, &transform_styles, "transformed");
+        assert!(transformed_rect[0] >= 40.0, "transformed fixture must start outside the ancestor clip: {transformed_rect:?}");
+        assert!(transformed_calls > 0, "transformed descendants must retain the old shaping path");
+        assert_eq!(painted_text_order(&transformed), painted_text_order(&transform_baseline));
+
+        let shadow_styles = [
+            "width:100px",
+            "height:30px",
+            "margin-left:100px",
+            "overflow:hidden",
+            "box-shadow:0 0 80px #000000",
+        ];
+        let (shadowed, shadow_calls, shadow_rect) =
+            paint_clipped_text_fixture(true, &shadow_styles, "shadowed");
+        assert!(shadow_rect[0] >= 40.0, "shadow fixture must sit outside the ancestor clip: {shadow_rect:?}");
+        assert!(shadow_calls > 0, "shadow descendants must retain the old shaping path");
+        assert!(shadowed.order.iter().any(|op| matches!(op, PaintOp::Shadow(_))), "off-clip box shadow remains ordered paint work");
+
+        let outline_styles = [
+            "width:100px",
+            "height:30px",
+            "margin-left:100px",
+            "overflow:hidden",
+            "outline:80px solid #000000",
+        ];
+        let (outlined, outline_calls, outline_rect) =
+            paint_clipped_text_fixture(true, &outline_styles, "outlined");
+        assert!(outline_rect[0] >= 40.0, "outline fixture must sit outside the ancestor clip: {outline_rect:?}");
+        assert!(outline_calls > 0, "outline descendants must retain the old shaping path");
+        assert!(outlined.order.iter().any(|op| matches!(op, PaintOp::Quad(_))), "off-clip outline remains ordered paint work");
+
+        let overflow_styles = [
+            "width:10px",
+            "height:30px",
+            "margin-left:100px",
+            "overflow:visible",
+            "white-space:nowrap",
+        ];
+        let (overflowing, overflow_calls, overflow_rect) =
+            paint_clipped_text_fixture(true, &overflow_styles, "text may escape its box");
+        assert!(overflow_rect[0] >= 40.0, "overflowing text fixture must sit outside the ancestor clip: {overflow_rect:?}");
+        assert!(overflow_calls > 0, "unclipped text bounds are not proven by the element box");
+        assert!(!painted_text_order(&overflowing).is_empty(), "the draw remains in PaintOp order and is clipped by the inherited GPU scissor");
     }
 
     #[test]
