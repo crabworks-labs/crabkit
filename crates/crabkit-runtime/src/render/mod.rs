@@ -2131,29 +2131,52 @@ mod tests {
     }
 
     #[test]
-    fn preshaped_run_origin_and_baseline_changes_move_the_cached_glyphs() {
+    fn preshaped_run_reuses_integer_origin_and_reshapes_baseline_changes() {
         let mut r = Renderer::new_offscreen(256, 96);
         let mut font = FontSystem::new();
         let mut swash = SwashCache::new();
         let mut scene = Scene::new(&mut font);
         let mut run = shaped_run(&mut font, "Hi");
-        let mut previous = Vec::<scene::ShapedQuad>::new();
-        for (origin, baseline_delta, expected) in [([0.0, 0.0], 0.0, [0.0, 0.0]), ([11.0, 7.0], 0.0, [11.0, 7.0]), ([11.0, 7.0], 5.0, [0.0, 5.0])] {
+        let mut previous_shape = Vec::<scene::ShapedQuad>::new();
+        let mut previous_instances = Vec::<[f32; 4]>::new();
+        for (origin, baseline_delta, expected_shapes, expected_local_delta, expected_frame_delta) in [
+            ([0.0, 0.0], 0.0, 1, [0.0, 0.0], [0.0, 0.0]),
+            ([11.0, 7.0], 0.0, 0, [0.0, 0.0], [11.0, 7.0]),
+            ([11.0, 7.0], 5.0, 1, [0.0, 5.0], [0.0, 5.0]),
+        ] {
             run.baseline += baseline_delta;
             let mut line = spec("Hi", origin[1], [1.0; 4], 24.0);
             line.origin = origin;
             line.shaped = Some(&run);
             scene.set_lines(&r.queue, &mut font, &mut swash, &mut r.atlas, &[line]);
-            assert_eq!(scene.stats.shaped_lines, 1, "geometry change must invalidate the glyph cache");
+            assert_eq!(
+                scene.stats.shaped_lines, expected_shapes,
+                "integer origin changes should reuse shaping while baseline changes reshape"
+            );
             assert!(!scene.lines[0].shaped.is_empty());
-            if !previous.is_empty() {
-                assert_eq!(scene.lines[0].shaped.len(), previous.len());
-                for (after, before) in scene.lines[0].shaped.iter().zip(&previous) {
-                    assert_eq!([after.rect[0] - before.rect[0], after.rect[1] - before.rect[1]], expected);
+            let current_instances = scene.lines[0].instances[..scene.lines[0].shaped.len()]
+                .iter().map(|quad| quad.rect).collect::<Vec<_>>();
+            if !previous_shape.is_empty() {
+                assert_eq!(scene.lines[0].shaped.len(), previous_shape.len());
+                for (after, before) in scene.lines[0].shaped.iter().zip(&previous_shape) {
+                    assert_eq!(
+                        [after.rect[0] - before.rect[0], after.rect[1] - before.rect[1]],
+                        expected_local_delta,
+                        "cached shaped quads stay anchor-relative across integer translations"
+                    );
                     assert_eq!(&after.rect[2..], &before.rect[2..]);
                 }
+                for (after, before) in current_instances.iter().zip(&previous_instances) {
+                    assert_eq!(
+                        [after[0] - before[0], after[1] - before[1]],
+                        expected_frame_delta,
+                        "render instances must still move with the requested origin/baseline"
+                    );
+                    assert_eq!(&after[2..], &before[2..]);
+                }
             }
-            previous = scene.lines[0].shaped.clone();
+            previous_shape = scene.lines[0].shaped.clone();
+            previous_instances = current_instances;
         }
     }
 
