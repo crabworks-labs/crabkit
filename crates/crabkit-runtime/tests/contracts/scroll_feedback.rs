@@ -66,3 +66,94 @@ fn invalid_scroll_requests_fail_without_partially_updating_host_offsets() {
         assert!(!scroll.y.contains_key(&2));
     }
 }
+
+#[test]
+fn cached_scroll_layout_matches_fresh_feedback_at_each_dpi() {
+    use crabkit_runtime::{
+        compose::FrameLayoutCache,
+        vline::{sheet::ThemeKind, tree::PointerState},
+    };
+    use cosmic_text::FontSystem;
+    use std::collections::HashMap;
+
+    let viewport = (400.0, 300.0);
+    let vars = HashMap::new();
+    let pointer = PointerState::default();
+    let mut font = FontSystem::new();
+    let mut cache = FrameLayoutCache::default();
+
+    for dpi in [1.0, 1.5, 2.0] {
+        let mut tree = fixture();
+        tree.resolve_native_styles_scaled_vars_state(
+            ThemeKind::Light,
+            viewport.0,
+            viewport.1,
+            dpi,
+            &vars,
+            pointer,
+        );
+        let (base, first_hit) = cache
+            .base_layout(
+                &tree,
+                &mut font,
+                ThemeKind::Light,
+                viewport,
+                dpi,
+                &vars,
+                pointer,
+                1,
+            )
+            .unwrap();
+        assert!(
+            !first_hit,
+            "the first layout at dpi={dpi} must build"
+        );
+
+        let (mut cached, cache_hit) = cache
+            .base_layout(
+                &tree,
+                &mut font,
+                ThemeKind::Light,
+                viewport,
+                dpi,
+                &vars,
+                pointer,
+                1,
+            )
+            .unwrap();
+        assert!(
+            cache_hit,
+            "same-key layout at dpi={dpi} must reuse its base"
+        );
+        let mut fresh = VLayout::build(&tree, viewport.0 * dpi, viewport.1 * dpi).unwrap();
+        let mut cached_x = HashMap::from([(2, 30.0 * dpi)]);
+        let mut cached_y = HashMap::from([(2, 40.0 * dpi)]);
+        let mut fresh_x = cached_x.clone();
+        let mut fresh_y = cached_y.clone();
+        let cached_ranges_y = cached.apply_scroll(&tree, &mut cached_y);
+        let cached_ranges_x = cached.apply_scroll_x(&tree, &mut cached_x);
+        let fresh_ranges_y = fresh.apply_scroll(&tree, &mut fresh_y);
+        let fresh_ranges_x = fresh.apply_scroll_x(&tree, &mut fresh_x);
+
+        assert_eq!(cached.rects, fresh.rects, "cached rects at dpi={dpi}");
+        assert_eq!(
+            cached_ranges_y, fresh_ranges_y,
+            "vertical range at dpi={dpi}"
+        );
+        assert_eq!(
+            cached_ranges_x, fresh_ranges_x,
+            "horizontal range at dpi={dpi}"
+        );
+        let cached_feedback: serde_json::Value =
+            serde_json::from_str(&cached.rects_json_at(viewport.0 * dpi, viewport.1 * dpi, dpi))
+                .unwrap();
+        let fresh_feedback: serde_json::Value =
+            serde_json::from_str(&fresh.rects_json_at(viewport.0 * dpi, viewport.1 * dpi, dpi))
+                .unwrap();
+        assert_eq!(
+            cached_feedback, fresh_feedback,
+            "feedback at dpi={dpi}"
+        );
+        assert!(base.rects.contains_key(&3));
+    }
+}
