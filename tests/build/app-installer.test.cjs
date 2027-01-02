@@ -91,6 +91,14 @@ test('writeInstallerScript renders a deterministic .iss with uncompressed subtre
   assert.ok(content.includes(`#include "${fixture.include}"`))
 })
 
+test('writeInstallerScript explicitly enables the destination page', t => {
+  const fixture = installerFixture(t)
+  const { content } = writeInstallerScript(fixture.app, {
+    scriptPath: path.join(fixture.target, 'tmp', 'installer', 'directory-selection.iss'),
+  })
+  assert.ok(content.includes('DisableDirPage=no'))
+})
+
 test('writeInstallerScript preserves an explicitly configured Inno AppId byte-for-byte', t => {
   const fixture = installerFixture(t, { appId: '0E620ADA-667F-494D-A204-EF88DF0E566A' })
   const { content } = writeInstallerScript(fixture.app, {

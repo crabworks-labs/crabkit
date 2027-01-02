@@ -215,6 +215,9 @@ function renderScript(model, { iscc, generatedAt, outputDir } = {}) {
   push(`AppName=${escapeIss(model.displayName)}`)
   push(`AppVersion=${escapeIss(model.version)}`)
   push(`DefaultDirName=${escapeIss(model.defaultDirName)}`)
+  // Inno's default `DisableDirPage=auto` hides this page on upgrades with the same AppId; keep the
+  // previous directory as the default, but always let the user choose another destination.
+  push('DisableDirPage=no')
   push(`DefaultGroupName=${escapeIss(model.displayName)}`)
   push(`UninstallDisplayIcon={app}\\${escapeIss(model.executable)}`)
   if (model.icon) push(`SetupIconFile=${escapeIss(model.icon)}`)
